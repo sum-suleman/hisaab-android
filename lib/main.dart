@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme/app_theme.dart';
 import 'data/providers/database_providers.dart';
+import 'data/services/app_lock_service.dart';
 import 'data/services/financial_capture_bridge.dart';
+import 'domain/models/app_settings.dart';
 import 'presentation/auth/auth_screen.dart';
 import 'presentation/auth/biometric_lock_screen.dart';
 import 'presentation/common/hisaab_logo.dart';
+import 'presentation/common/hisaab_widgets.dart';
 import 'presentation/home/main_screen.dart';
 import 'presentation/onboarding/onboarding_screen.dart';
 
@@ -21,7 +26,12 @@ final databaseInitProvider = FutureProvider<void>((ref) async {
   await repo.seedInitialDataIfEmpty();
 });
 
-/// Light / Dark switch used by the inspector drawer.
+/// Seeds DB first if empty, then reads persisted preferences once at launch.
+final launchSettingsProvider = FutureProvider<AppSettings>((ref) async {
+  await ref.watch(databaseInitProvider.future);
+  return ref.watch(transactionRepositoryProvider).watchSettings().first;
+});
+
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override
   ThemeMode build() => ThemeMode.light;
@@ -31,32 +41,6 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 
 final themeModeProvider =
     NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
-
-/// Screens that can be inspected from the drawer.
-enum InspectorPage {
-  onboarding('Onboarding (3 slides)', Icons.slideshow_rounded),
-  disclosure('Privacy disclosure', Icons.shield_rounded),
-  auth('Sign in / Sign up / Reset', Icons.login_rounded),
-  lock('Biometric lock', Icons.fingerprint),
-  app('Main app', Icons.dashboard_rounded);
-
-  const InspectorPage(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-}
-
-class InspectorPageNotifier extends Notifier<InspectorPage> {
-  @override
-  InspectorPage build() => InspectorPage.onboarding;
-
-  void go(InspectorPage page) => state = page;
-}
-
-final inspectorPageProvider =
-    NotifierProvider<InspectorPageNotifier, InspectorPage>(
-  InspectorPageNotifier.new,
-);
 
 class HisaabApp extends ConsumerWidget {
   const HisaabApp({super.key});
@@ -72,147 +56,102 @@ class HisaabApp extends ConsumerWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: mode,
-      home: const _InspectorShell(),
+      home: const _ProductionLaunchShell(),
     );
   }
 }
 
-/// Runs the real launch flow (Onboarding → Disclosure → Auth → Lock → App)
-/// and lets you jump to any screen from the drawer for design review.
-class _InspectorShell extends ConsumerWidget {
-  const _InspectorShell();
+enum _LaunchStage { loading, onboarding, disclosure, auth, lock, app }
 
-  Widget _pageFor(InspectorPage page, WidgetRef ref) {
-    final go = ref.read(inspectorPageProvider.notifier).go;
-    switch (page) {
-      case InspectorPage.onboarding:
-        return OnboardingScreen(
-          onFinished: () => go(InspectorPage.disclosure),
-        );
-      case InspectorPage.disclosure:
-        return PrivacyDisclosureScreen(
-          onContinue: () => go(InspectorPage.auth),
-          onNotNow: () => go(InspectorPage.auth),
-        );
-      case InspectorPage.auth:
-        return AuthScreen(onAuthenticated: () => go(InspectorPage.lock));
-      case InspectorPage.lock:
-        return BiometricLockScreen(
-          showSimulateUnlock: true,
-          onUnlocked: () => go(InspectorPage.app),
-        );
-      case InspectorPage.app:
-        return const MainScreen();
+class _ProductionLaunchShell extends ConsumerStatefulWidget {
+  const _ProductionLaunchShell();
+
+  @override
+  ConsumerState<_ProductionLaunchShell> createState() =>
+      _ProductionLaunchShellState();
+}
+
+class _ProductionLaunchShellState
+    extends ConsumerState<_ProductionLaunchShell> {
+  _LaunchStage _stage = _LaunchStage.loading;
+  bool _initializedFromDb = false;
+  AppSettings _cachedSettings = const AppSettings();
+
+  void _resolveInitialStage(AppSettings settings) {
+    if (_initializedFromDb) return;
+    _initializedFromDb = true;
+    _cachedSettings = settings;
+
+    if (!settings.onboardingCompleted) {
+      _stage = _LaunchStage.onboarding;
+      return;
+    }
+    final unlocked = ref.read(appLockControllerProvider).isUnlocked;
+    if (settings.biometricLockEnabled && !unlocked) {
+      _stage = _LaunchStage.lock;
+    } else {
+      _stage = _LaunchStage.app;
     }
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final page = ref.watch(inspectorPageProvider);
-
-    return Scaffold(
-      drawer: const _InspectorDrawer(),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              child: KeyedSubtree(
-                key: ValueKey<InspectorPage>(page),
-                child: _pageFor(page, ref),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            top: 120,
-            child: Builder(
-              builder: (innerContext) {
-                final c = innerContext.hc;
-                return Material(
-                  color: c.primary.withValues(alpha: 0.9),
-                  borderRadius: const BorderRadius.horizontal(
-                    right: Radius.circular(14),
-                  ),
-                  child: InkWell(
-                    borderRadius: const BorderRadius.horizontal(
-                      right: Radius.circular(14),
-                    ),
-                    onTap: () => Scaffold.of(innerContext).openDrawer(),
-                    child: SizedBox(
-                      width: 34,
-                      height: 44,
-                      child: Icon(
-                        Icons.tune_rounded,
-                        size: 20,
-                        color: c.onPrimary,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+  void _completeOnboarding({required bool enableCapture}) {
+    final repo = ref.read(transactionRepositoryProvider);
+    final updated = _cachedSettings.copyWith(
+      onboardingCompleted: true,
+      smsCaptureEnabled: enableCapture,
+      notificationCaptureEnabled: enableCapture,
     );
-  }
-}
+    _cachedSettings = updated;
 
-class _InspectorDrawer extends ConsumerWidget {
-  const _InspectorDrawer();
+    unawaited(repo.updateSettings(updated));
+    if (enableCapture) {
+      unawaited(ref.read(financialCaptureBridgeProvider).syncAllowlists(updated));
+    }
+    setState(() => _stage = _LaunchStage.auth);
+  }
+
+  void _onAuthenticated() {
+    final unlocked = ref.read(appLockControllerProvider).isUnlocked;
+    setState(() {
+      _stage = (_cachedSettings.biometricLockEnabled && !unlocked)
+          ? _LaunchStage.lock
+          : _LaunchStage.app;
+    });
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.hc;
-    final s = context.ts;
-    final current = ref.watch(inspectorPageProvider);
-    final mode = ref.watch(themeModeProvider);
+  Widget build(BuildContext context) {
+    final settingsAsync = ref.watch(launchSettingsProvider);
 
-    return Drawer(
-      backgroundColor: c.card,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
-              child: HisaabLockup(markSize: 40),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text(
-                'Design inspector',
-                style: s.caption.copyWith(color: c.textMuted),
-              ),
-            ),
-            const Divider(),
-            for (final page in InspectorPage.values)
-              ListTile(
-                leading: Icon(page.icon),
-                title: Text(page.label, style: s.labelL),
-                selected: page == current,
-                selectedColor: c.primary,
-                selectedTileColor: c.primaryContainer,
-                iconColor: c.textMuted,
-                onTap: () {
-                  ref.read(inspectorPageProvider.notifier).go(page);
-                  Navigator.of(context).pop();
-                },
-              ),
-            const Spacer(),
-            const Divider(),
-            SwitchListTile(
-              title: Text('Dark mode', style: s.labelL),
-              secondary: const Icon(Icons.dark_mode_rounded),
-              value: mode == ThemeMode.dark,
-              onChanged: (isDark) => ref
-                  .read(themeModeProvider.notifier)
-                  .setMode(isDark ? ThemeMode.dark : ThemeMode.light),
-            ),
-            const SizedBox(height: 8),
-          ],
+    if (!_initializedFromDb && settingsAsync.hasValue) {
+      _resolveInitialStage(settingsAsync.requireValue);
+    }
+
+    final Widget screen = switch (_stage) {
+      _LaunchStage.loading => const Scaffold(
+          body: AmbientBackground(
+            child: Center(child: HisaabLogoMark(size: 56, glow: true)),
+          ),
         ),
+      _LaunchStage.onboarding => OnboardingScreen(
+          onFinished: () => setState(() => _stage = _LaunchStage.disclosure),
+        ),
+      _LaunchStage.disclosure => PrivacyDisclosureScreen(
+          onContinue: () => _completeOnboarding(enableCapture: true),
+          onNotNow: () => _completeOnboarding(enableCapture: false),
+        ),
+      _LaunchStage.auth => AuthScreen(onAuthenticated: _onAuthenticated),
+      _LaunchStage.lock => BiometricLockScreen(
+          onUnlocked: () => setState(() => _stage = _LaunchStage.app),
+        ),
+      _LaunchStage.app => const MainScreen(),
+    };
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 240),
+      child: KeyedSubtree(
+        key: ValueKey<_LaunchStage>(_stage),
+        child: screen,
       ),
     );
   }

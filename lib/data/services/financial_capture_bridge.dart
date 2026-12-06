@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -24,7 +25,11 @@ final financialCaptureBridgeProvider = Provider<FinancialCaptureBridge>((ref) {
   final bridge = FinancialCaptureBridge(
     repository: ref.watch(transactionRepositoryProvider),
   );
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+  final isFlutterTest =
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+  if (!kIsWeb &&
+      !isFlutterTest &&
+      defaultTargetPlatform == TargetPlatform.android) {
     bridge.start();
   }
   ref.onDispose(bridge.dispose);
@@ -61,14 +66,16 @@ class FinancialCaptureBridge {
       }).catchError((_) {}),
     );
 
-    _eventsSub ??= _eventChannel.receiveBroadcastStream().listen(
-      (dynamic event) {
-        if (event is Map) {
-          unawaited(ingestRawEventMap(Map<String, dynamic>.from(event)));
-        }
-      },
-      onError: (_) {},
-    );
+    runZonedGuarded(() {
+      _eventsSub ??= _eventChannel.receiveBroadcastStream().listen(
+        (dynamic event) {
+          if (event is Map) {
+            unawaited(ingestRawEventMap(Map<String, dynamic>.from(event)));
+          }
+        },
+        onError: (_) {},
+      );
+    }, (_, _) {});
 
     unawaited(drainQueuedEvents());
   }

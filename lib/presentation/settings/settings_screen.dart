@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/providers/database_providers.dart';
+import '../../data/services/financial_capture_bridge.dart';
 import '../../domain/models/app_settings.dart';
 import '../common/hisaab_widgets.dart';
 
@@ -76,6 +77,11 @@ class SettingsState {
 
 final appSettingsStreamProvider = StreamProvider<AppSettings>((ref) {
   return ref.watch(transactionRepositoryProvider).watchSettings();
+});
+
+final capturePermissionStatusProvider =
+    FutureProvider<CapturePermissionStatus>((ref) {
+  return ref.watch(financialCaptureBridgeProvider).getPermissionStatus();
 });
 
 class SettingsNotifier extends Notifier<SettingsState> {
@@ -169,6 +175,15 @@ class SettingsNotifier extends Notifier<SettingsState> {
     );
   }
 
+  void _persistAndSyncAllowlist(AppSettings updated) {
+    unawaited(
+      ref.read(transactionRepositoryProvider).updateSettings(updated),
+    );
+    unawaited(
+      ref.read(financialCaptureBridgeProvider).syncAllowlists(updated),
+    );
+  }
+
   void toggleSender(String id, bool value) {
     final current = _currentDomainSettings;
     final next = List<String>.from(current.allowlistedSenders);
@@ -177,11 +192,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
     if (value) {
       next.add(id.trim());
     }
-    unawaited(
-      ref
-          .read(transactionRepositoryProvider)
-          .updateSettings(current.copyWith(allowlistedSenders: next)),
-    );
+    _persistAndSyncAllowlist(current.copyWith(allowlistedSenders: next));
   }
 
   void toggleApp(String id, bool value) {
@@ -192,11 +203,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
     if (value) {
       next.add(id.trim());
     }
-    unawaited(
-      ref
-          .read(transactionRepositoryProvider)
-          .updateSettings(current.copyWith(allowlistedPackages: next)),
-    );
+    _persistAndSyncAllowlist(current.copyWith(allowlistedPackages: next));
   }
 
   /// Returns an error message, or null when the sender was added.
@@ -210,12 +217,20 @@ class SettingsNotifier extends Notifier<SettingsState> {
     }
     final current = _currentDomainSettings;
     final next = <String>[...current.allowlistedSenders, id];
-    unawaited(
-      ref
-          .read(transactionRepositoryProvider)
-          .updateSettings(current.copyWith(allowlistedSenders: next)),
-    );
+    _persistAndSyncAllowlist(current.copyWith(allowlistedSenders: next));
     return null;
+  }
+
+  Future<void> requestAndroidSmsAccess() async {
+    await ref.read(financialCaptureBridgeProvider).requestSmsPermission();
+    ref.invalidate(capturePermissionStatusProvider);
+  }
+
+  Future<void> openAndroidNotificationAccess() async {
+    await ref
+        .read(financialCaptureBridgeProvider)
+        .openNotificationListenerSettings();
+    ref.invalidate(capturePermissionStatusProvider);
   }
 
   void setAppLock(bool value) {
@@ -550,6 +565,51 @@ class SettingsScreen extends ConsumerWidget {
           entries: state.bankingApps,
           onToggle: notifier.toggleApp,
           onOpen: () => _openManager(context, AllowlistKind.bankingApps),
+        ),
+        const SizedBox(height: 24),
+        Text('Android capture permissions', style: s.titleM),
+        const SizedBox(height: 12),
+        Consumer(
+          builder: (context, innerRef, _) {
+            final perms = innerRef
+                .watch(capturePermissionStatusProvider)
+                .asData
+                ?.value;
+            final smsOk = perms?.smsGranted ?? false;
+            final notifOk = perms?.notificationListenerEnabled ?? false;
+            return HisaabCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _SettingTile(
+                    icon: Icons.mark_email_read_rounded,
+                    title: 'Bank SMS Permission',
+                    subtitle: smsOk
+                        ? 'Granted (strict sender allowlist active)'
+                        : 'Tap to grant RECEIVE_SMS on Android',
+                    trailing: Icon(
+                      smsOk ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                      color: smsOk ? c.primary : c.textMuted,
+                    ),
+                    onTap: () => unawaited(notifier.requestAndroidSmsAccess()),
+                  ),
+                  Divider(color: c.border),
+                  _SettingTile(
+                    icon: Icons.notifications_active_rounded,
+                    title: 'Notification Listener Access',
+                    subtitle: notifOk
+                        ? 'Enabled for allowlisted banking apps'
+                        : 'Open Android Notification Access settings',
+                    trailing: Icon(
+                      notifOk ? Icons.check_circle_rounded : Icons.open_in_new_rounded,
+                      color: notifOk ? c.primary : c.textMuted,
+                    ),
+                    onTap: () => unawaited(notifier.openAndroidNotificationAccess()),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 24),
         Text('Security & privacy', style: s.titleM),
