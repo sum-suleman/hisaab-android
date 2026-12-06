@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/services/hisaab_export_service.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -284,12 +287,20 @@ extension ExportFormatX on ExportFormat {
       };
 }
 
-/// Runs an export. Currently shows a confirmation snackbar only.
+/// Executes CSV, Excel (.xlsx), or Google Drive backup via [exportServiceProvider].
 Future<void> triggerExport(BuildContext context, ExportFormat format) async {
-  // HOOK: Connect to Riverpod provider (exportServiceProvider.export(format))
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('${format.label} started. We will notify you when it is ready.')),
-  );
+  final messenger = ScaffoldMessenger.of(context);
+  final container = ProviderScope.containerOf(context, listen: false);
+  try {
+    final result = await container.read(exportServiceProvider).export(format);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(result.summaryMessage)));
+  } catch (error) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Export failed: $error')));
+  }
 }
 
 /// Bottom sheet opened by the quick Export button in the top bar.
