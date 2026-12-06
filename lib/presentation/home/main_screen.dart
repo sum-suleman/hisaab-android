@@ -7,6 +7,7 @@ import '../common/hisaab_widgets.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../settings/settings_screen.dart';
 import '../transactions/transactions_screen.dart';
+import '../transactions/transactions_view_model.dart';
 
 /// Selected bottom-navigation tab (0 Home, 1 Transactions, 2 Budgets, 3 Settings).
 class MainTabNotifier extends Notifier<int> {
@@ -22,7 +23,7 @@ final mainTabIndexProvider =
 /// HOOK: Connect to Riverpod provider.
 /// Replace with a provider that counts transactions flagged "Needs Review"
 /// in SQLite so the Transactions tab badge stays live.
-final reviewCountProvider = Provider<int>((ref) => 2);
+final reviewCountProvider = Provider<int>((ref) => ref.watch(needsReviewCountProvider));
 
 /// Header data for the top bar.
 @immutable

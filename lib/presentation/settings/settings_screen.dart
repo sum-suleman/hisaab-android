@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/providers/database_providers.dart';
+import '../../domain/models/app_settings.dart';
 import '../common/hisaab_widgets.dart';
 
 /// One allowlisted bank SMS sender or banking app.
@@ -70,89 +74,128 @@ class SettingsState {
   }
 }
 
+final appSettingsStreamProvider = StreamProvider<AppSettings>((ref) {
+  return ref.watch(transactionRepositoryProvider).watchSettings();
+});
+
 class SettingsNotifier extends Notifier<SettingsState> {
+  static const List<({String id, String title, String subtitle})> _catalogSenders = [
+    (id: '8558', title: '8558', subtitle: 'Bank alerts'),
+    (id: 'Meezan', title: 'Meezan', subtitle: 'Meezan Bank'),
+    (id: 'HBL', title: 'HBL', subtitle: 'Habib Bank'),
+    (id: 'UBL', title: 'UBL', subtitle: 'United Bank'),
+    (id: 'MCB', title: 'MCB', subtitle: 'MCB Bank'),
+    (id: 'Alfalah', title: 'Alfalah', subtitle: 'Bank Alfalah'),
+  ];
+
+  static const List<({String id, String title, String subtitle})> _catalogApps = [
+    (
+      id: 'com.sadapay.app',
+      title: 'SadaPay',
+      subtitle: 'Push notifications',
+    ),
+    (
+      id: 'com.nayapay.app',
+      title: 'NayaPay',
+      subtitle: 'Push notifications',
+    ),
+    (
+      id: 'com.techlogix.mobilinkcustomer',
+      title: 'JazzCash',
+      subtitle: 'Push notifications',
+    ),
+    (
+      id: 'pk.com.telenor.phoenix',
+      title: 'EasyPaisa',
+      subtitle: 'Push notifications',
+    ),
+  ];
+
+  bool _storeRawText = false;
+
+  AppSettings get _currentDomainSettings =>
+      ref.read(appSettingsStreamProvider).asData?.value ?? const AppSettings();
+
   @override
   SettingsState build() {
-    // HOOK: Connect to Riverpod provider
-    // Replace with profile + allowlist + security flags loaded from SQLite /
-    // secure storage.
-    return const SettingsState(
+    final settings = _currentDomainSettings;
+    final allowedSenderSet = settings.allowlistedSenders
+        .map((s) => s.trim().toLowerCase())
+        .toSet();
+    final allowedPackageSet = settings.allowlistedPackages
+        .map((p) => p.trim().toLowerCase())
+        .toSet();
+
+    final knownSenderKeys =
+        _catalogSenders.map((e) => e.id.toLowerCase()).toSet();
+
+    final smsEntries = <AllowlistEntry>[
+      for (final item in _catalogSenders)
+        AllowlistEntry(
+          id: item.id,
+          title: item.title,
+          subtitle: item.subtitle,
+          enabled: allowedSenderSet.contains(item.id.toLowerCase()),
+        ),
+      for (final custom in settings.allowlistedSenders)
+        if (!knownSenderKeys.contains(custom.trim().toLowerCase()) &&
+            !const {'sadapay', 'nayapay', 'jazzcash', 'easypaisa', '3737', '8287', '8116', '8069', '9987', '9004'}
+                .contains(custom.trim().toLowerCase()))
+          AllowlistEntry(
+            id: custom.trim(),
+            title: custom.trim(),
+            subtitle: 'Custom sender',
+            enabled: true,
+          ),
+    ];
+
+    final appEntries = <AllowlistEntry>[
+      for (final item in _catalogApps)
+        AllowlistEntry(
+          id: item.id,
+          title: item.title,
+          subtitle: item.subtitle,
+          enabled: allowedPackageSet.contains(item.id.toLowerCase()),
+        ),
+    ];
+
+    return SettingsState(
       displayName: 'Suleman Shahzad',
       email: 'suleman@example.com',
-      appLockEnabled: true,
-      storeRawText: false,
-      smsSenders: <AllowlistEntry>[
-        AllowlistEntry(
-          id: '8558',
-          title: '8558',
-          subtitle: 'Bank alerts',
-          enabled: true,
-        ),
-        AllowlistEntry(
-          id: 'MeezanBank',
-          title: 'MeezanBank',
-          subtitle: 'Meezan Bank',
-          enabled: true,
-        ),
-        AllowlistEntry(
-          id: 'HBL',
-          title: 'HBL',
-          subtitle: 'Habib Bank',
-          enabled: true,
-        ),
-        AllowlistEntry(
-          id: 'UBL',
-          title: 'UBL',
-          subtitle: 'United Bank',
-          enabled: false,
-        ),
-      ],
-      bankingApps: <AllowlistEntry>[
-        AllowlistEntry(
-          id: 'sadapay',
-          title: 'SadaPay',
-          subtitle: 'Push notifications',
-          enabled: true,
-        ),
-        AllowlistEntry(
-          id: 'nayapay',
-          title: 'NayaPay',
-          subtitle: 'Push notifications',
-          enabled: true,
-        ),
-        AllowlistEntry(
-          id: 'jazzcash',
-          title: 'JazzCash',
-          subtitle: 'Push notifications',
-          enabled: true,
-        ),
-        AllowlistEntry(
-          id: 'easypaisa',
-          title: 'EasyPaisa',
-          subtitle: 'Push notifications',
-          enabled: false,
-        ),
-      ],
+      appLockEnabled: settings.biometricLockEnabled,
+      storeRawText: _storeRawText,
+      smsSenders: smsEntries,
+      bankingApps: appEntries,
     );
   }
 
   void toggleSender(String id, bool value) {
-    // HOOK: Connect to Riverpod provider (update the SMS sender allowlist in SQLite)
-    state = state.copyWith(
-      smsSenders: <AllowlistEntry>[
-        for (final e in state.smsSenders)
-          e.id == id ? e.copyWith(enabled: value) : e,
-      ],
+    final current = _currentDomainSettings;
+    final next = List<String>.from(current.allowlistedSenders);
+    final normalized = id.trim().toLowerCase();
+    next.removeWhere((s) => s.trim().toLowerCase() == normalized);
+    if (value) {
+      next.add(id.trim());
+    }
+    unawaited(
+      ref
+          .read(transactionRepositoryProvider)
+          .updateSettings(current.copyWith(allowlistedSenders: next)),
     );
   }
 
   void toggleApp(String id, bool value) {
-    // HOOK: Connect to Riverpod provider (update the banking-app allowlist in SQLite)
-    state = state.copyWith(
-      bankingApps: <AllowlistEntry>[
-        for (final e in state.bankingApps)
-          e.id == id ? e.copyWith(enabled: value) : e,
-      ],
+    final current = _currentDomainSettings;
+    final next = List<String>.from(current.allowlistedPackages);
+    final normalized = id.trim().toLowerCase();
+    next.removeWhere((p) => p.trim().toLowerCase() == normalized);
+    if (value) {
+      next.add(id.trim());
+    }
+    unawaited(
+      ref
+          .read(transactionRepositoryProvider)
+          .updateSettings(current.copyWith(allowlistedPackages: next)),
     );
   }
 
@@ -165,29 +208,32 @@ class SettingsNotifier extends Notifier<SettingsState> {
     if (state.smsSenders.any((e) => e.id.toLowerCase() == id.toLowerCase())) {
       return 'That sender is already in your list';
     }
-    // HOOK: Connect to Riverpod provider (persist the new sender ID)
-    state = state.copyWith(
-      smsSenders: <AllowlistEntry>[
-        ...state.smsSenders,
-        AllowlistEntry(
-          id: id,
-          title: id,
-          subtitle: 'Custom sender',
-          enabled: true,
-        ),
-      ],
+    final current = _currentDomainSettings;
+    final next = <String>[...current.allowlistedSenders, id];
+    unawaited(
+      ref
+          .read(transactionRepositoryProvider)
+          .updateSettings(current.copyWith(allowlistedSenders: next)),
     );
     return null;
   }
 
   void setAppLock(bool value) {
-    // HOOK: Connect to Riverpod provider (store flag; verify with local_auth first)
-    state = state.copyWith(appLockEnabled: value);
+    final current = _currentDomainSettings;
+    unawaited(
+      ref
+          .read(transactionRepositoryProvider)
+          .updateSettings(current.copyWith(biometricLockEnabled: value)),
+    );
   }
 
   void setStoreRawText(bool value) {
-    // HOOK: Connect to Riverpod provider (store flag in secure storage)
+    _storeRawText = value;
     state = state.copyWith(storeRawText: value);
+  }
+
+  Future<void> wipeAllLocalData() async {
+    await ref.read(transactionRepositoryProvider).clearAllData();
   }
 }
 
@@ -227,7 +273,6 @@ class SettingsScreen extends ConsumerWidget {
             title: Text(label, style: s.labelL),
             onTap: () {
               Navigator.of(sheetContext).pop();
-              // HOOK: Connect to Riverpod provider (camera / gallery / remove photo)
               _toast(context, message);
             },
           );
@@ -306,7 +351,6 @@ class SettingsScreen extends ConsumerWidget {
                 label: const Text('Read the full document'),
                 onPressed: () {
                   Navigator.of(sheetContext).pop();
-                  // HOOK: Connect to Riverpod provider (open the hosted policy URL)
                   _toast(context, 'The full document opens here once its link is connected.');
                 },
               ),
@@ -358,7 +402,7 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _confirmDelete(BuildContext context) async {
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final c = context.hc;
     final s = context.ts;
     final confirmed = await showDialog<bool>(
@@ -388,8 +432,10 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      // HOOK: Connect to Riverpod provider (delete cloud account, wipe SQLite, sign out)
-      _toast(context, 'Deletion request received.');
+      await ref.read(settingsProvider.notifier).wipeAllLocalData();
+      if (context.mounted) {
+        _toast(context, 'All local data has been erased.');
+      }
     }
   }
 
@@ -574,7 +620,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           child: InkWell(
             customBorder: const StadiumBorder(),
-            onTap: () => _confirmDelete(context),
+            onTap: () => _confirmDelete(context, ref),
             child: SizedBox(
               height: 52,
               child: Row(
@@ -898,8 +944,6 @@ class _AllowlistManagerScreenState
                       Icon(Icons.lock_rounded, size: 16, color: c.textMuted),
                       const SizedBox(width: 8),
                       Expanded(
-                        // HOOK: Connect to Riverpod provider (list installed banking apps
-                        // through a platform channel so users can allow more apps).
                         child: Text(
                           'Apps that are not in this list are never read. Notification access can be removed at any time in Android settings.',
                           style: s.caption.copyWith(color: c.textMuted),

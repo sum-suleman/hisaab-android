@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../domain/models/app_settings.dart';
+import '../common/hisaab_widgets.dart';
+import '../settings/settings_screen.dart';
+import '../transactions/transactions_view_model.dart';
 
 /// One slice of the category donut chart.
 @immutable
@@ -73,12 +78,14 @@ class DashboardViewModel {
 
   bool get isUnderBudget => projectedDifference >= 0;
 
-  double get spentRatio => (spentThisMonth / monthlyBudget).clamp(0.0, 1.0);
+  double get spentRatio =>
+      monthlyBudget <= 0 ? 0.0 : (spentThisMonth / monthlyBudget).clamp(0.0, 1.0);
 
-  double get projectedRatio =>
-      (projectedMonthEnd / monthlyBudget).clamp(0.0, 1.0);
+  double get projectedRatio => monthlyBudget <= 0
+      ? 0.0
+      : (projectedMonthEnd / monthlyBudget).clamp(0.0, 1.0);
 
-  /// Realistic Pakistani sample data (Rs.) for the design review build.
+  /// Realistic Pakistani sample data (Rs.) for previews & tests.
   factory DashboardViewModel.sample() {
     return const DashboardViewModel(
       monthlyBudget: 80000,
@@ -128,9 +135,102 @@ class DashboardViewModel {
   }
 }
 
-/// HOOK: Connect to Riverpod provider.
-/// Replace the body with a provider that reads the SQLite repository and
-/// computes the month, category and 7-day aggregates.
+Color _categoryChartColor(TxCategory category) => switch (category) {
+      TxCategory.food => HisaabChartColors.food,
+      TxCategory.transport => HisaabChartColors.transport,
+      TxCategory.bills => HisaabChartColors.bills,
+      TxCategory.shopping => HisaabChartColors.shopping,
+      TxCategory.health => HisaabChartColors.health,
+      TxCategory.education => HisaabChartColors.education,
+      TxCategory.income => HisaabChartColors.food,
+    };
+
+/// Reactive Dashboard ViewModel computed directly from Drift SQLite streams.
 final dashboardViewModelProvider = Provider<DashboardViewModel>((ref) {
-  return DashboardViewModel.sample();
+  final transactions = ref.watch(transactionsProvider);
+  final settings =
+      ref.watch(appSettingsStreamProvider).asData?.value ?? const AppSettings();
+
+  final now = DateTime.now();
+  final totalDaysInMonth = DateTime(now.year, now.month + 1, 0).day;
+  final elapsedDays = now.day.clamp(1, totalDaysInMonth);
+  final daysLeft = (totalDaysInMonth - now.day).clamp(1, totalDaysInMonth);
+
+  final categoryTotals = <TxCategory, int>{
+    for (final cat in kExpenseCategories) cat: 0,
+  };
+
+  var spentThisMonth = 0;
+  for (final tx in transactions) {
+    if (tx.amount < 0 &&
+        tx.dateTime.year == now.year &&
+        tx.dateTime.month == now.month) {
+      final absAmount = tx.amount.abs();
+      spentThisMonth += absAmount;
+      if (categoryTotals.containsKey(tx.category)) {
+        categoryTotals[tx.category] =
+            (categoryTotals[tx.category] ?? 0) + absAmount;
+      }
+    }
+  }
+
+  final dailyBurnRate = spentThisMonth / elapsedDays;
+  final projectedMonthEnd =
+      spentThisMonth + (dailyBurnRate * (totalDaysInMonth - now.day)).round();
+
+  final categories = <CategorySpend>[
+    for (final cat in kExpenseCategories)
+      CategorySpend(
+        name: cat.label,
+        amount: categoryTotals[cat] ?? 0,
+        color: _categoryChartColor(cat),
+      ),
+  ];
+
+  final todayMidnight = DateTime(now.year, now.month, now.day);
+  final lastSevenDays = <DailySpend>[];
+  for (var offset = 6; offset >= 0; offset--) {
+    final day = todayMidnight.subtract(Duration(days: offset));
+    final dayTotal = transactions
+        .where(
+          (t) =>
+              t.amount < 0 &&
+              t.dateTime.year == day.year &&
+              t.dateTime.month == day.month &&
+              t.dateTime.day == day.day,
+        )
+        .fold<int>(0, (sum, t) => sum + t.amount.abs());
+    lastSevenDays.add(
+      DailySpend(
+        dayLabel: DateFormat('EEE').format(day),
+        amount: dayTotal,
+      ),
+    );
+  }
+
+  UnusualSpendingAlert? alert;
+  if (spentThisMonth > 0) {
+    final topEntry = categoryTotals.entries.reduce(
+      (a, b) => a.value >= b.value ? a : b,
+    );
+    if (topEntry.value > 0 && topEntry.value / spentThisMonth >= 0.35) {
+      alert = UnusualSpendingAlert(
+        title: 'Unusual spending detected',
+        message:
+            '${topEntry.key.label} makes up ${(topEntry.value * 100 / spentThisMonth).round()}% of your monthly spend (${Pkr.format(topEntry.value)} so far).',
+      );
+    }
+  }
+
+  return DashboardViewModel(
+    monthlyBudget: settings.monthlyBudget,
+    spentThisMonth: spentThisMonth,
+    fixedBills: settings.fixedBills,
+    daysLeft: daysLeft,
+    projectedMonthEnd: projectedMonthEnd,
+    categories: categories,
+    lastSevenDays: lastSevenDays,
+    highlightedDayIndex: 6,
+    alert: alert,
+  );
 });

@@ -1,8 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/providers/database_providers.dart';
+import '../../domain/models/app_transaction.dart';
+import '../../domain/models/expense_category.dart';
+import '../../domain/models/merchant_alias.dart';
+import '../../domain/models/transaction_source.dart' as domain;
 
 /// Spending categories (Figma category selector + donut chart legend).
 enum TxCategory { food, transport, bills, shopping, health, education, income }
@@ -59,6 +66,26 @@ extension TxCategoryX on TxCategory {
         TxCategory.health => HisaabChartColors.deliveryInk,
         TxCategory.education => HisaabChartColors.education,
         TxCategory.income => colors.income,
+      };
+
+  ExpenseCategory toDomain() => switch (this) {
+        TxCategory.food => ExpenseCategory.food,
+        TxCategory.transport => ExpenseCategory.transport,
+        TxCategory.bills => ExpenseCategory.bills,
+        TxCategory.shopping => ExpenseCategory.shopping,
+        TxCategory.health => ExpenseCategory.health,
+        TxCategory.education => ExpenseCategory.education,
+        TxCategory.income => ExpenseCategory.income,
+      };
+
+  static TxCategory fromDomain(ExpenseCategory category) => switch (category) {
+        ExpenseCategory.food => TxCategory.food,
+        ExpenseCategory.transport => TxCategory.transport,
+        ExpenseCategory.bills => TxCategory.bills,
+        ExpenseCategory.shopping => TxCategory.shopping,
+        ExpenseCategory.health => TxCategory.health,
+        ExpenseCategory.education => TxCategory.education,
+        ExpenseCategory.income => TxCategory.income,
       };
 }
 
@@ -119,6 +146,48 @@ class TransactionItem {
         TransactionSource.manual => 'Manual',
       };
 
+  factory TransactionItem.fromDomain(AppTransaction tx) {
+    return TransactionItem(
+      id: tx.id,
+      shopName: tx.shopName,
+      itemName: tx.itemName,
+      source: switch (tx.source) {
+        domain.TransactionSource.sms => TransactionSource.sms,
+        domain.TransactionSource.notification => TransactionSource.bankApp,
+        domain.TransactionSource.manual => TransactionSource.manual,
+      },
+      sourceDetail: tx.sourceDetail,
+      amount: tx.roundedAmount,
+      dateTime: tx.dateTime,
+      category: TxCategoryX.fromDomain(tx.category),
+      needsReview: tx.needsReview,
+      rawBankString: tx.rawMerchant,
+    );
+  }
+
+  AppTransaction toDomain() {
+    final now = DateTime.now();
+    return AppTransaction(
+      id: id,
+      shopName: shopName,
+      itemName: itemName,
+      rawMerchant: rawBankString,
+      amount: amount.toDouble(),
+      source: switch (source) {
+        TransactionSource.sms => domain.TransactionSource.sms,
+        TransactionSource.bankApp => domain.TransactionSource.notification,
+        TransactionSource.manual => domain.TransactionSource.manual,
+      },
+      sourceDetail: sourceDetail,
+      category: category.toDomain(),
+      dateTime: dateTime,
+      needsReview: needsReview,
+      confidenceScore: needsReview ? 0.5 : 1.0,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
   TransactionItem copyWith({
     String? shopName,
     String? itemName,
@@ -165,117 +234,29 @@ String transactionDayLabel(DateTime date, {DateTime? now}) {
   return DateFormat('EEE, d MMM').format(date);
 }
 
-/// Realistic Pakistani sample data (Rs.) for the design review build.
-List<TransactionItem> _sampleTransactions() {
-  final now = DateTime.now();
-  DateTime at(int daysAgo, int hour, int minute) =>
-      DateTime(now.year, now.month, now.day - daysAgo, hour, minute);
-
-  return <TransactionItem>[
-    TransactionItem(
-      id: 'tx-1001',
-      shopName: 'Al-Fatah',
-      itemName: 'Monthly Groceries',
-      source: TransactionSource.bankApp,
-      sourceDetail: 'SadaPay',
-      amount: -6450,
-      dateTime: at(0, 14, 14),
-      category: TxCategory.food,
-    ),
-    TransactionItem(
-      id: 'tx-1002',
-      shopName: 'POS 88321 LHR',
-      itemName: 'Unlabeled Item',
-      source: TransactionSource.sms,
-      sourceDetail: 'Meezan',
-      amount: -2300,
-      dateTime: at(0, 13, 42),
-      category: TxCategory.shopping,
-      needsReview: true,
-      rawBankString: 'POS 88321 LHR',
-    ),
-    TransactionItem(
-      id: 'tx-1003',
-      shopName: 'PSO Gulberg',
-      itemName: 'Bike Fuel',
-      source: TransactionSource.sms,
-      sourceDetail: 'HBL',
-      amount: -1500,
-      dateTime: at(0, 9, 5),
-      category: TxCategory.transport,
-      rawBankString: 'PSO GULBERG LHR',
-    ),
-    TransactionItem(
-      id: 'tx-1004',
-      shopName: 'Salary · Techlogix',
-      itemName: 'Monthly Salary',
-      source: TransactionSource.sms,
-      sourceDetail: '8558',
-      amount: 85000,
-      dateTime: at(1, 16, 30),
-      category: TxCategory.income,
-      rawBankString: 'IBFT CR TECHLOGIX',
-    ),
-    TransactionItem(
-      id: 'tx-1005',
-      shopName: 'K-Electric',
-      itemName: 'Electricity Bill',
-      source: TransactionSource.bankApp,
-      sourceDetail: 'JazzCash',
-      amount: -8200,
-      dateTime: at(1, 11, 10),
-      category: TxCategory.bills,
-    ),
-    TransactionItem(
-      id: 'tx-1006',
-      shopName: 'Foodpanda',
-      itemName: 'Dinner Order',
-      source: TransactionSource.bankApp,
-      sourceDetail: 'NayaPay',
-      amount: -1150,
-      dateTime: at(1, 21, 5),
-      category: TxCategory.food,
-    ),
-    TransactionItem(
-      id: 'tx-1007',
-      shopName: 'Khaadi MM Alam',
-      itemName: 'Eid shopping',
-      source: TransactionSource.manual,
-      amount: -1250,
-      dateTime: at(3, 18, 20),
-      category: TxCategory.shopping,
-    ),
-    TransactionItem(
-      id: 'tx-1008',
-      shopName: 'Urdu Bazar Books',
-      itemName: 'Course Books',
-      source: TransactionSource.manual,
-      amount: -2800,
-      dateTime: at(4, 12, 0),
-      category: TxCategory.education,
-    ),
-  ];
-}
+final _transactionsStreamProvider =
+    StreamProvider<List<AppTransaction>>((ref) {
+  return ref.watch(transactionRepositoryProvider).watchAllTransactions();
+});
 
 class TransactionsNotifier extends Notifier<List<TransactionItem>> {
   @override
   List<TransactionItem> build() {
-    // HOOK: Connect to Riverpod provider
-    // Replace with a stream from the SQLite transactions repository.
-    final items = _sampleTransactions();
+    final asyncRows = ref.watch(_transactionsStreamProvider);
+    final rows = asyncRows.asData?.value ?? const <AppTransaction>[];
+    final items = rows.map(TransactionItem.fromDomain).toList();
     items.sort((a, b) => b.dateTime.compareTo(a.dateTime));
     return items;
   }
 
   void add(TransactionItem item) {
-    // HOOK: Connect to Riverpod provider (insert into SQLite)
-    final next = <TransactionItem>[item, ...state];
-    next.sort((a, b) => b.dateTime.compareTo(a.dateTime));
-    state = next;
+    unawaited(
+      ref.read(transactionRepositoryProvider).upsertTransaction(item.toDomain()),
+    );
   }
 
-  /// Applies a review. With [permanentlyName] every other low-confidence row
-  /// that came from the same bank string is renamed as well.
+  /// Applies a review in SQLite. With [permanentlyName] every other
+  /// low-confidence row sharing the same raw merchant is updated atomically.
   void applyReview({
     required String id,
     required String shopName,
@@ -283,27 +264,15 @@ class TransactionsNotifier extends Notifier<List<TransactionItem>> {
     required TxCategory category,
     required bool permanentlyName,
   }) {
-    // HOOK: Connect to Riverpod provider (update rows + save alias in SQLite)
-    final index = state.indexWhere((t) => t.id == id);
-    if (index == -1) return;
-    final raw = state[index].rawBankString;
-    state = <TransactionItem>[
-      for (final t in state)
-        if (t.id == id)
-          t.copyWith(
+    unawaited(
+      ref.read(transactionRepositoryProvider).reviewTransaction(
+            id: id,
             shopName: shopName,
             itemName: itemName,
-            category: category,
-            needsReview: false,
-          )
-        else if (permanentlyName &&
-            raw != null &&
-            t.needsReview &&
-            t.rawBankString == raw)
-          t.copyWith(shopName: shopName, category: category, needsReview: false)
-        else
-          t,
-    ];
+            category: category.toDomain(),
+            savePermanentAlias: permanentlyName,
+          ),
+    );
   }
 }
 
@@ -312,15 +281,40 @@ final transactionsProvider =
   TransactionsNotifier.new,
 );
 
+final _merchantAliasesStreamProvider =
+    StreamProvider<Map<String, MerchantAlias>>((ref) {
+  return ref.watch(transactionRepositoryProvider).watchMerchantAliases();
+});
+
 class ShopAliasesNotifier extends Notifier<Map<String, ShopAlias>> {
   @override
-  Map<String, ShopAlias> build() => const <String, ShopAlias>{};
+  Map<String, ShopAlias> build() {
+    final asyncAliases = ref.watch(_merchantAliasesStreamProvider);
+    final domainMap =
+        asyncAliases.asData?.value ?? const <String, MerchantAlias>{};
+    return domainMap.map(
+      (key, value) => MapEntry(
+        key,
+        ShopAlias(
+          rawString: value.rawMerchant,
+          shopName: value.aliasName,
+          category: TxCategoryX.fromDomain(value.category),
+        ),
+      ),
+    );
+  }
 
   void save(ShopAlias alias) {
-    // HOOK: Connect to Riverpod provider
-    // Persist to SQLite so the SMS / notification parser can apply it to
-    // future alerts from the same bank string automatically.
-    state = <String, ShopAlias>{...state, alias.rawString: alias};
+    unawaited(
+      ref.read(transactionRepositoryProvider).saveMerchantAlias(
+            MerchantAlias(
+              rawMerchant: alias.rawString,
+              aliasName: alias.shopName,
+              category: alias.category.toDomain(),
+              updatedAt: DateTime.now(),
+            ),
+          ),
+    );
   }
 }
 

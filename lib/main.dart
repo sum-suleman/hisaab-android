@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme/app_theme.dart';
+import 'data/providers/database_providers.dart';
 import 'presentation/auth/auth_screen.dart';
 import 'presentation/auth/biometric_lock_screen.dart';
 import 'presentation/common/hisaab_logo.dart';
@@ -9,8 +10,15 @@ import 'presentation/home/main_screen.dart';
 import 'presentation/onboarding/onboarding_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const ProviderScope(child: HisaabApp()));
 }
+
+/// Seeds initial Pakistani sample data into SQLite once when the DB is empty.
+final databaseInitProvider = FutureProvider<void>((ref) async {
+  final repo = ref.watch(transactionRepositoryProvider);
+  await repo.seedInitialDataIfEmpty();
+});
 
 /// Light / Dark switch used by the inspector drawer.
 class ThemeModeNotifier extends Notifier<ThemeMode> {
@@ -54,6 +62,7 @@ class HisaabApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(databaseInitProvider);
     final mode = ref.watch(themeModeProvider);
     return MaterialApp(
       title: 'Hisaab',

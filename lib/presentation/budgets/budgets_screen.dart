@@ -3,6 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'dart:async';
+
+import '../../data/providers/database_providers.dart';
+import '../../domain/models/app_settings.dart';
+import '../../domain/models/category_budget.dart';
+import '../settings/settings_screen.dart';
+
 import '../common/hisaab_widgets.dart';
 import '../transactions/transactions_view_model.dart';
 import '../transactions/widgets/add_transaction_sheet.dart';
@@ -93,63 +100,86 @@ class BudgetLimitUpdate {
   final bool alertAt100;
 }
 
+final _categoryBudgetsStreamProvider =
+    StreamProvider<List<CategoryBudget>>((ref) {
+  return ref.watch(transactionRepositoryProvider).watchCategoryBudgets();
+});
+
 class BudgetsNotifier extends Notifier<BudgetsViewModel> {
+  static const Map<TxCategory, int> _fallbackLimits = {
+    TxCategory.food: 20000,
+    TxCategory.transport: 10000,
+    TxCategory.bills: 15000,
+    TxCategory.shopping: 12000,
+    TxCategory.health: 8000,
+    TxCategory.education: 10000,
+  };
+
+  final Map<String, ({bool warnAt80, bool alertAt100})> _alertPrefs = {};
+
   @override
   BudgetsViewModel build() {
-    // HOOK: Connect to Riverpod provider
-    // Replace with budgets from SQLite joined with this month's spending.
-    return const BudgetsViewModel(
-      daysLeft: 14,
+    final now = DateTime.now();
+    final totalDaysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    final daysLeft = (totalDaysInMonth - now.day).clamp(1, totalDaysInMonth);
+
+    final settings =
+        ref.watch(appSettingsStreamProvider).asData?.value ?? const AppSettings();
+    final transactions = ref.watch(transactionsProvider);
+    final budgetRows =
+        ref.watch(_categoryBudgetsStreamProvider).asData?.value ??
+            const <CategoryBudget>[];
+
+    final limitByCategory = <TxCategory, int>{
+      for (final row in budgetRows)
+        TxCategoryX.fromDomain(row.category): row.monthlyLimit,
+    };
+
+    final spentByCategory = <TxCategory, int>{
+      for (final cat in kExpenseCategories) cat: 0,
+    };
+
+    var totalSpent = 0;
+    for (final tx in transactions) {
+      if (tx.amount < 0 &&
+          tx.dateTime.year == now.year &&
+          tx.dateTime.month == now.month) {
+        final absAmount = tx.amount.abs();
+        totalSpent += absAmount;
+        if (spentByCategory.containsKey(tx.category)) {
+          spentByCategory[tx.category] =
+              (spentByCategory[tx.category] ?? 0) + absAmount;
+        }
+      }
+    }
+
+    final overallPrefs =
+        _alertPrefs['overall'] ?? (warnAt80: true, alertAt100: true);
+
+    final categoryItems = <BudgetItem>[
+      for (final cat in kExpenseCategories)
+        BudgetItem(
+          id: cat.name,
+          name: cat.budgetName,
+          category: cat,
+          limit: limitByCategory[cat] ?? _fallbackLimits[cat] ?? 10000,
+          spent: spentByCategory[cat] ?? 0,
+          warnAt80: (_alertPrefs[cat.name]?.warnAt80) ?? true,
+          alertAt100: (_alertPrefs[cat.name]?.alertAt100) ?? true,
+        ),
+    ];
+
+    return BudgetsViewModel(
+      daysLeft: daysLeft,
       overall: BudgetItem(
         id: 'overall',
         name: 'Overall',
-        limit: 80000,
-        spent: 42100,
+        limit: settings.monthlyBudget,
+        spent: totalSpent,
+        warnAt80: overallPrefs.warnAt80,
+        alertAt100: overallPrefs.alertAt100,
       ),
-      categories: <BudgetItem>[
-        BudgetItem(
-          id: 'food',
-          name: 'Food & Dining',
-          category: TxCategory.food,
-          limit: 20000,
-          spent: 12400,
-        ),
-        BudgetItem(
-          id: 'transport',
-          name: 'Transport',
-          category: TxCategory.transport,
-          limit: 8000,
-          spent: 6800,
-        ),
-        BudgetItem(
-          id: 'bills',
-          name: 'Bills & Utilities',
-          category: TxCategory.bills,
-          limit: 9500,
-          spent: 9500,
-        ),
-        BudgetItem(
-          id: 'shopping',
-          name: 'Shopping',
-          category: TxCategory.shopping,
-          limit: 12000,
-          spent: 7200,
-        ),
-        BudgetItem(
-          id: 'health',
-          name: 'Health',
-          category: TxCategory.health,
-          limit: 6000,
-          spent: 3400,
-        ),
-        BudgetItem(
-          id: 'education',
-          name: 'Education',
-          category: TxCategory.education,
-          limit: 5000,
-          spent: 2800,
-        ),
-      ],
+      categories: categoryItems,
     );
   }
 
@@ -159,14 +189,31 @@ class BudgetsNotifier extends Notifier<BudgetsViewModel> {
     required bool warnAt80,
     required bool alertAt100,
   }) {
-    // HOOK: Connect to Riverpod provider (persist limit + alert toggles in SQLite)
-    BudgetItem apply(BudgetItem item) => item.id == id
-        ? item.copyWith(limit: limit, warnAt80: warnAt80, alertAt100: alertAt100)
-        : item;
-    state = state.copyWith(
-      overall: apply(state.overall),
-      categories: <BudgetItem>[for (final item in state.categories) apply(item)],
-    );
+    _alertPrefs[id] = (warnAt80: warnAt80, alertAt100: alertAt100);
+    final repo = ref.read(transactionRepositoryProvider);
+    if (id == 'overall') {
+      final currentSettings =
+          ref.read(appSettingsStreamProvider).asData?.value ??
+              const AppSettings();
+      unawaited(
+        repo.updateSettings(currentSettings.copyWith(monthlyBudget: limit)),
+      );
+      return;
+    }
+
+    final match = kExpenseCategories.where((c) => c.name == id).firstOrNull;
+    if (match != null) {
+      unawaited(
+        repo.saveCategoryBudget(
+          CategoryBudget(
+            category: match.toDomain(),
+            monthlyLimit: limit,
+            isFixedBill: match == TxCategory.bills,
+            updatedAt: DateTime.now(),
+          ),
+        ),
+      );
+    }
   }
 }
 
