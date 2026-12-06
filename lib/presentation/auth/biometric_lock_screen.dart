@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:local_auth/local_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/services/app_lock_service.dart';
 import '../common/hisaab_logo.dart';
 import '../common/hisaab_widgets.dart';
 
 /// App-launch security screen: fingerprint / biometric prompt with a
 /// "Use Device PIN/Password" fallback. Calls [onUnlocked] on success.
-class BiometricLockScreen extends StatefulWidget {
+class BiometricLockScreen extends ConsumerStatefulWidget {
   const BiometricLockScreen({
     super.key,
     required this.onUnlocked,
@@ -15,25 +16,18 @@ class BiometricLockScreen extends StatefulWidget {
   });
 
   final VoidCallback onUnlocked;
-
-  /// Shows a small "Simulate unlock" button for emulators and desktop
-  /// inspection. Keep false in production builds.
   final bool showSimulateUnlock;
 
   @override
-  State<BiometricLockScreen> createState() => _BiometricLockScreenState();
+  ConsumerState<BiometricLockScreen> createState() => _BiometricLockScreenState();
 }
 
-class _BiometricLockScreenState extends State<BiometricLockScreen>
+class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen>
     with SingleTickerProviderStateMixin {
-  final LocalAuthentication _auth = LocalAuthentication();
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),
   )..repeat(reverse: true);
-
-  bool _busy = false;
-  String? _message;
 
   @override
   void initState() {
@@ -47,46 +41,10 @@ class _BiometricLockScreenState extends State<BiometricLockScreen>
     super.dispose();
   }
 
-  /// Opens the system unlock prompt. By default Android offers the enrolled
-  /// biometric first and lets the user fall back to the device PIN, pattern
-  /// or password, so one call serves both the fingerprint button and the
-  /// "Use Device PIN/Password" button.
   Future<void> _authenticate() async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    try {
-      final supported = await _auth.isDeviceSupported();
-      if (!supported) {
-        if (mounted) {
-          setState(() {
-            _message =
-                'No fingerprint, PIN or screen lock is set up on this device.';
-          });
-        }
-        return;
-      }
-      // HOOK: Connect to Riverpod provider (appLockControllerProvider.unlock)
-      final authenticated = await _auth.authenticate(
-        localizedReason: 'Unlock Hisaab to see your money',
-      );
-      if (!mounted) return;
-      if (authenticated) {
-        widget.onUnlocked();
-      } else {
-        setState(() => _message = 'Could not verify it is you. Try again.');
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _message =
-              'The unlock prompt could not open. Try again or use your device PIN.';
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    final ok = await ref.read(appLockControllerProvider.notifier).authenticate();
+    if (ok && mounted) {
+      widget.onUnlocked();
     }
   }
 
@@ -94,6 +52,7 @@ class _BiometricLockScreenState extends State<BiometricLockScreen>
   Widget build(BuildContext context) {
     final c = context.hc;
     final s = context.ts;
+    final lockState = ref.watch(appLockControllerProvider);
 
     return Scaffold(
       body: AmbientBackground(
@@ -151,7 +110,7 @@ class _BiometricLockScreenState extends State<BiometricLockScreen>
                           textAlign: TextAlign.center,
                           style: s.bodyL.copyWith(color: c.textMuted),
                         ),
-                        if (_message != null) ...[
+                        if (lockState.errorMessage != null) ...[
                           const SizedBox(height: 14),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -164,7 +123,7 @@ class _BiometricLockScreenState extends State<BiometricLockScreen>
                                   BorderRadius.circular(HisaabRadius.input),
                             ),
                             child: Text(
-                              _message!,
+                              lockState.errorMessage!,
                               textAlign: TextAlign.center,
                               style: s.caption.copyWith(color: c.expense),
                             ),
@@ -180,12 +139,17 @@ class _BiometricLockScreenState extends State<BiometricLockScreen>
                 child: Column(
                   children: [
                     HisaabSecondaryButton(
-                      onPressed: _busy ? null : _authenticate,
+                      onPressed: lockState.isBusy ? null : _authenticate,
                       label: const Text('Use Device PIN/Password'),
                     ),
                     if (widget.showSimulateUnlock)
                       TextButton(
-                        onPressed: widget.onUnlocked,
+                        onPressed: () {
+                          ref
+                              .read(appLockControllerProvider.notifier)
+                              .markUnlocked();
+                          widget.onUnlocked();
+                        },
                         child: const Text('Simulate unlock (inspector only)'),
                       ),
                     const SizedBox(height: 8),

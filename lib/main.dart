@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme/app_theme.dart';
 import 'data/providers/database_providers.dart';
+import 'data/services/financial_capture_bridge.dart';
 import 'presentation/auth/auth_screen.dart';
 import 'presentation/auth/biometric_lock_screen.dart';
 import 'presentation/common/hisaab_logo.dart';
@@ -63,6 +64,7 @@ class HisaabApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(databaseInitProvider);
+    ref.watch(financialCaptureBridgeProvider);
     final mode = ref.watch(themeModeProvider);
     return MaterialApp(
       title: 'Hisaab',
