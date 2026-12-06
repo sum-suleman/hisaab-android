@@ -51,12 +51,12 @@ object CaptureAllowlistStore {
         prefs.edit().putString(KEY_QUEUE, arr.toString()).apply()
     }
 
-    fun drainQueuedEvents(context: Context): List> {
+    fun drainQueuedEvents(context: Context): List<Map<String, Any?>> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_QUEUE, "[]") ?: "[]"
         prefs.edit().remove(KEY_QUEUE).apply()
         val arr = JSONArray(raw)
-        val result = mutableListOf>()
+        val result = mutableListOf<Map<String, Any?>>()
         for (i in 0 until arr.length()) {
             val obj = arr.getJSONObject(i)
             result.add(
@@ -82,7 +82,6 @@ class HisaabSmsReceiver : BroadcastReceiver() {
         var timestamp = System.currentTimeMillis()
         for (sms in messages) {
             val sender = sms.displayOriginatingAddress ?: continue
-            // Enforce strict sender allowlist in native code before touching Flutter.
             if (!CaptureAllowlistStore.isSenderAllowed(context, sender)) continue
             timestamp = sms.timestampMillis
             grouped.getOrPut(sender) { StringBuilder() }.append(sms.displayMessageBody ?: "")
@@ -106,7 +105,6 @@ class HisaabSmsReceiver : BroadcastReceiver() {
 class HisaabNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val pkg = sbn?.packageName ?: return
-        // Enforce strict banking app package allowlist before reading extras.
         if (!CaptureAllowlistStore.isPackageAllowed(this, pkg)) return
         val extras = sbn.notification?.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
