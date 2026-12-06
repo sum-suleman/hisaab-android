@@ -101,113 +101,14 @@ To pass Google Play review and meet modern Android standards:
 
 ---
 
-## Tech Stack (Built on Linux Ubuntu)
+## Tech Stack & Implemented Architecture
 
-* **OS & Tooling:** Linux Ubuntu (Flutter SDK, Android SDK/ADB, Dart `build_runner`)
-* **Framework:** Flutter (Dart) — Android (API 26 to API 36)
-* **State Management & DI:** `flutter_riverpod` (`^2.5.1`)
-* **Local-First Database:** `drift` (`^2.16.0`) + `sqlite3_flutter_libs` (`^0.5.20`)
-* **Backend, Auth & Cloud Storage:** Supabase (or Firebase Auth + Firestore/Storage) — *Google OAuth, Email Verification, Email OTP Password Reset, Avatar Storage, Encrypted Record Sync*
-* **Device Security:** `local_auth` (Fingerprint, Biometric & Device PIN/Pattern)
-* **On-Device Listeners:** Android `NotificationListenerService` + Android SMS Receiver (strictly allowlist-filtered)
-* **Charts & Exports:** `fl_chart` (`^0.68.0`), `csv`, `excel` (`.xlsx`), `googleapis` (`drive/v3` for Google Drive upload)
-* **Background Jobs & Notifications:** `workmanager`, `flutter_local_notifications`, `firebase_messaging`
-* **Quality & Monitoring:** `flutter_test` (Unit & Widget tests), `firebase_crashlytics` (PII-scrubbed), `in_app_review`
-
----
-
-## Clean Architecture & Directory Structure
-
-Business logic (parsers, deduplication, shop aliasing, Safe-to-Spend math, forecasting) lives in pure Dart inside `domain/`, isolated from SQLite, cloud SDKs, and Flutter widgets so it can be unit-tested rapidly on Ubuntu via `flutter test`.
-
-```text
-lib/
-├── main.dart                                      # App bootstrap (ProviderScope, Crashlytics, Biometric/Auth Gate)
-├── core/
-│   ├── constants/                                 # Default Pakistani bank SMS sender IDs & app package allowlists
-│   ├── providers.dart                             # Riverpod DI providers (DB, Auth, Sync, Repositories, Exports)
-│   ├── security/                                  # Biometric/PIN lock manager & strict allowlist filters
-│   ├── theme/                                     # Material 3 professional light/dark theme & typography
-│   └── utils/                                     # PKR formatters, CSV/Excel builders, PII log scrubber
-├── domain/                                        # Pure Dart (zero Flutter, Drift, or HTTP dependencies)
-│   ├── models/
-│   │   ├── enums.dart                             # TransactionType, TransactionSource, TransactionStatus
-│   │   ├── category.dart                          # ExpenseCategory domain model
-│   │   ├── merchant_alias.dart                    # Permanent raw-code -> clean shop name & default item/category
-│   │   ├── user_profile.dart                      # User ID, email, verified status, display name, avatar URL
-│   │   └── transaction.dart                       # AppTransaction (rawMerchant, merchant, itemName, confidence)
-│   ├── repositories/
-│   │   ├── auth_repository.dart                   # Google Sign-In, Email Verify, Email OTP Reset, Avatar, Account Delete
-│   │   ├── category_repository.dart               # Category contract
-│   │   ├── merchant_alias_repository.dart         # Permanent shop naming contract
-│   │   └── transaction_repository.dart            # Transaction CRUD & sync state contract
-│   └── usecases/                                  # Deduplicator, Safe-to-Spend, Categorizer, Forecaster (MA vs LR)
-├── data/                                          # Implementations & external integrations
-│   ├── database/
-│   │   ├── tables.dart                            # Drift tables (Categories, Transactions, Budgets, Aliases, SyncQueue)
-│   │   ├── database.dart                          # AppDatabase connection, migrations & category seeding
-│   │   └── database.g.dart                        # Generated Drift boilerplate
-│   ├── parsers/                                   # Pakistani bank SMS & notification regex templates + fallback
-│   ├── listeners/                                 # Android SMS & NotificationListenerService adapters
-│   ├── services/                                  # Auth/Avatar service, Background Sync worker, Google Drive uploader
-│   └── repositories/                              # Drift & Cloud repository implementations
-└── presentation/                                  # Flutter UI screens & reusable widgets
-    ├── onboarding/                                # Welcome slides & Prominent Permission Disclosure flow
-    ├── auth/                                      # Login, Google Sign-In, Email Verify, OTP Forgot Password, Biometric Lock
-    ├── home/
-    │   └── main_screen.dart                       # Navigation shell + top Profile Avatar & Quick Export actions
-    ├── dashboard/
-    │   └── dashboard_screen.dart                  # Safe-to-Spend hero card, fl_chart analytics, CSV/Excel/Drive bar
-    ├── transactions/
-    │   ├── transactions_screen.dart               # History list, Review Queue badge, search/filter, Add FAB
-    │   └── widgets/
-    │       ├── add_transaction_sheet.dart         # Manual entry (amount, shop, item name, category)
-    │       └── review_transaction_sheet.dart      # Edit item name + toggle "Permanently rename this shop"
-    ├── budgets/
-    │   └── budgets_screen.dart                    # Overall & per-category monthly limits + progress bars
-    └── settings/
-        └── settings_screen.dart                   # Avatar editor, Bank SMS/App allowlists, Biometric toggle, Legal, Delete Account
-```
-
----
-
-## Database Schema (Local Drift + Cloud)
-
-### Local SQLite (Drift)
-* **`categories`**: `id`, `name`, `icon`, `color` *(Seeded: Food, Transport, Bills, Shopping, Health, Education, Other)*
-* **`transactions`**: `id`, `remote_id` (UUID for sync), `amount`, `type` (`debit`/`credit`), `raw_merchant`, `merchant`, `item_name`, `category_id`, `date`, `source` (`sms`/`notification`/`manual`/`ocr`), `confidence` (`0.0–1.0`), `status` (`confirmed`/`pending`), `raw_text` (nullable, local-only), `sync_status` (`synced`/`pending`/`deleted`)
-* **`merchant_aliases`**: `id`, `raw_pattern` (e.g., `"POS 88321 LHR"`), `clean_shop_name` (e.g., `"Al-Fatah"`), `default_item_name` (nullable), `default_category_id`
-* **`budgets`**: `id`, `month` (`YYYY-MM`), `category_id` (nullable = overall monthly budget), `limit_amount`
-* **`recurring_items`**: `id`, `merchant`, `amount`, `day_of_month`, `last_seen`
-
-### Cloud Backend (Authenticated User Data)
-* **`user_profiles`**: `user_id`, `email`, `email_verified`, `display_name`, `avatar_url`, `created_at`, `updated_at`
-* **`synced_transactions`**: Encrypted/authenticated mirror of structured transaction fields (`raw_text` is excluded by policy)
-
----
-
-## Phased Development Roadmap
-
-### Phase 1: Local Core, Item Naming & Shop Aliasing (In Progress)
-- [x] **Step 1.1:** Ubuntu project setup, Clean Architecture folders, Drift SQLite setup, default category seeding, Riverpod DI, Material 3 shell, and `AddTransactionSheet`.
-- [ ] **Step 1.2:** Add `item_name`, `raw_merchant`, `notification` source, and `merchant_aliases` table; build Transaction List, Edit/Delete, and `ReviewTransactionSheet` (custom item naming + permanent shop renaming).
-- [ ] **Step 1.3:** Monthly & per-category budgets UI with progress bars.
-
-### Phase 2: Security, Authentication & Cloud Profile
-- [ ] **Step 2.1:** Fingerprint & Device PIN/Pattern app lock (`local_auth`).
-- [ ] **Step 2.2:** Full Auth suite (**Continue with Google**, **Email + Password with Email Verification**, **Forgot Password via Email OTP Code**) + **User Avatar** upload & profile screen.
-- [ ] **Step 2.3:** Offline-first background sync engine (`WorkManager`) + In-App & Web Account Deletion flow.
-
-### Phase 3: Strict Dual-Channel Ingestion & Prominent Disclosures
-- [ ] **Step 3.1:** Onboarding walkthrough + Play-compliant **Prominent Disclosure** screens + **Strict Allowlist Manager** (select bank SMS sender numbers/IDs and banking app packages).
-- [ ] **Step 3.2:** TDD unit tests + template parsers for 3–5 Pakistani banks/wallets (SMS & push notifications), generic low-confidence fallback, and ±3-minute deduplicator.
-
-### Phase 4: Professional Dashboard, Forecasting & Exports
-- [ ] **Step 4.1:** Live **Safe-to-Spend** hero card, `fl_chart` visualizations, Moving Average vs. Simple Linear Regression forecast (MAE), recurring detection, anomaly flags, and 80%/100% budget alerts.
-- [ ] **Step 4.2:** Always-accessible Dashboard export bar: **CSV**, **Excel (`.xlsx`)**, and **Direct Google Drive upload**.
-
-### Phase 5: Play Store Hardening & Release
-- [ ] **Step 5.1:** PII-scrubbed Crashlytics integration, Play Console Data Safety & Permissions Declaration assets, 16 KB page-size alignment verification, and signed `.aab` / `.apk` release builds.
+- **Stack:** Flutter/Dart (`^3.13.7`), Riverpod (`^3.5.0`), Drift SQLite (`^2.35.4`), `local_auth` (`^3.0.2`), `fl_chart` (`^1.3.2`)
+- **Android Native:** Kotlin `HisaabSmsReceiver`, `HisaabNotificationListener`, `CaptureAllowlistStore` & `MainActivity` channels
+- **Domain (`lib/domain/`):** Pure-Dart models, `TransactionRepository` & `PakistaniBankParser` (FNV-1a dedup)
+- **Data (`lib/data/`):** `AppDatabase`, `DriftTransactionRepository`, `AppLockController`, `FinancialCaptureBridge`, CSV/XLSX/Drive `HisaabExportService`
+- **UI (`lib/presentation/`):** Onboarding, Privacy Disclosure, Auth/BiometricLock, Safe-to-Spend Dashboard, Transactions, Budgets & Settings
+- **SQLite & Roadmap:** `transactions`, `merchant_aliases`, `category_budgets`, `app_preferences` implemented with 18 passing tests; live cloud sync & signed Play `.aab` planned
 
 ---
 
