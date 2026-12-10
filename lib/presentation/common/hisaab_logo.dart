@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// The Hisaab logo mark: an H on a teal gradient tile whose mint crossbar
-/// rises like a growth line. Drawn with a CustomPainter so no asset is needed.
+/// The Hisaab logo mark: PNG asset with a painted fallback for tests.
 class HisaabLogoMark extends StatelessWidget {
   const HisaabLogoMark({super.key, this.size = 40, this.glow = false});
 
@@ -14,9 +13,17 @@ class HisaabLogoMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mark = CustomPaint(
-      size: Size.square(size),
-      painter: const _LogoMarkPainter(),
+    final mark = Image.asset(
+      'assets/images/hisaab_logo.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) {
+        return CustomPaint(
+          size: Size.square(size),
+          painter: const _LogoMarkPainter(),
+        );
+      },
     );
     if (!glow) {
       return Semantics(label: 'Hisaab logo', child: mark);

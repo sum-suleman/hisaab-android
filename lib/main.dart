@@ -72,7 +72,25 @@ class _ProductionLaunchShell extends ConsumerStatefulWidget {
 }
 
 class _ProductionLaunchShellState
-    extends ConsumerState<_ProductionLaunchShell> {
+    extends ConsumerState<_ProductionLaunchShell> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(financialCaptureBridgeProvider).drainQueuedEvents());
+    }
+  }
   _LaunchStage _stage = _LaunchStage.loading;
   bool _initializedFromDb = false;
   AppSettings _cachedSettings = const AppSettings();

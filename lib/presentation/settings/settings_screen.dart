@@ -208,10 +208,18 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
   /// Returns an error message, or null when the sender was added.
   String? addSender(String raw) {
-    final id = raw.trim();
-    if (!RegExp(r'^[A-Za-z0-9\-]{3,11}$').hasMatch(id)) {
-      return 'Use 3 to 11 letters or numbers';
+    final trimmed = raw.trim();
+    final compact = trimmed.replaceAll(RegExp(r"[\s\-]"), "");
+    final isPkMobile = RegExp(r"^(?:\+?92|0)3[0-9]{9}$").hasMatch(compact);
+    final isShortcode = RegExp(r"^[A-Za-z0-9\-]{3,11}$").hasMatch(trimmed);
+    if (!isPkMobile && !isShortcode) {
+      return "Enter a bank ID (e.g. 8558, Meezan) or 03XXXXXXXXX number";
     }
+    final id = isPkMobile
+        ? (compact.startsWith("+92")
+            ? "0${compact.substring(3)}"
+            : (compact.startsWith("92") ? "0${compact.substring(2)}" : compact))
+        : trimmed;
     if (state.smsSenders.any((e) => e.id.toLowerCase() == id.toLowerCase())) {
       return 'That sender is already in your list';
     }

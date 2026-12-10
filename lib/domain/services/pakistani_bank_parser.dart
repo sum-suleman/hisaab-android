@@ -326,12 +326,19 @@ class PakistaniBankParser {
   ];
 
   /// Validates allowlist membership for [alert] against [settings].
+  static String normalizeSender(String raw) {
+    final c = raw.trim().toLowerCase().replaceAll(RegExp(r"[\s\-]"), "");
+    if (c.startsWith("+92") && c.length == 13) return "0${c.substring(3)}";
+    if (c.startsWith("92") && c.length == 12) return "0${c.substring(2)}";
+    return c;
+  }
+
   bool isAllowlisted(RawFinancialAlert alert, AppSettings settings) {
     if (alert.source == TransactionSource.sms) {
-      final sender = alert.sender?.trim().toLowerCase() ?? '';
+      final sender = normalizeSender(alert.sender ?? "");
       if (sender.isEmpty) return false;
       return settings.allowlistedSenders.any(
-        (allowed) => allowed.trim().toLowerCase() == sender,
+        (allowed) => normalizeSender(allowed) == sender,
       );
     }
     if (alert.source == TransactionSource.notification) {

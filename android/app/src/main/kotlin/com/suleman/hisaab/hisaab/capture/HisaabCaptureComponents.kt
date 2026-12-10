@@ -18,15 +18,24 @@ object CaptureAllowlistStore {
 
     var liveSink: ((Map<String, Any?>) -> Unit)? = null
 
+    fun normalizeSender(raw: String): String {
+        val c = raw.trim().lowercase().replace(Regex("[\\s\\-]"), "")
+        return when {
+            c.startsWith("+92") && c.length == 13 -> "0" + c.substring(3)
+            c.startsWith("92") && c.length == 12 -> "0" + c.substring(2)
+            else -> c
+        }
+    }
+
     fun updateAllowlists(context: Context, senders: List<String>, packages: List<String>) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putStringSet(KEY_SENDERS, senders.map { it.trim().lowercase() }.toSet())
+            .putStringSet(KEY_SENDERS, senders.map { normalizeSender(it) }.toSet())
             .putStringSet(KEY_PACKAGES, packages.map { it.trim().lowercase() }.toSet())
             .apply()
     }
 
     fun isSenderAllowed(context: Context, sender: String?): Boolean {
-        val clean = sender?.trim()?.lowercase() ?: return false
+        val clean = normalizeSender(sender ?: return false)
         val allowed = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getStringSet(KEY_SENDERS, emptySet()) ?: emptySet()
         return allowed.contains(clean)
