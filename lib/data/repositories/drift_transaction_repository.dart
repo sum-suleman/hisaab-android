@@ -262,6 +262,16 @@ class DriftTransactionRepository implements TransactionRepository {
             onboardingCompleted: Value(settings.onboardingCompleted),
             allowlistedSendersJson: Value(settings.encodeSendersJson()),
             allowlistedPackagesJson: Value(settings.encodePackagesJson()),
+            displayName: Value(settings.displayName),
+            email: Value(settings.email),
+            photoUrl: Value(settings.photoUrl),
+            authProvider: Value(settings.authProvider),
+            isAuthenticated: Value(settings.isAuthenticated),
+            storeRawText: Value(settings.storeRawText),
+            passwordHash: Value(settings.passwordHash),
+            pendingOtp: Value(settings.pendingOtp),
+            emailVerified: Value(settings.emailVerified),
+            budgetAlertPrefsJson: Value(settings.budgetAlertPrefsJson),
           ),
         );
   }
@@ -440,6 +450,7 @@ class DriftTransactionRepository implements TransactionRepository {
       await _db.delete(_db.merchantAliases).go();
       await _db.delete(_db.categoryBudgets).go();
       await _db.delete(_db.appPreferences).go();
+      await updateSettings(const AppSettings());
     });
   }
 
@@ -516,6 +527,16 @@ class DriftTransactionRepository implements TransactionRepository {
         row.allowlistedPackagesJson,
         AppSettings.defaultAllowlistedPackages,
       ),
+      displayName: row.displayName,
+      email: row.email,
+      photoUrl: row.photoUrl,
+      authProvider: row.authProvider,
+      isAuthenticated: row.isAuthenticated,
+      storeRawText: row.storeRawText,
+      passwordHash: row.passwordHash,
+      pendingOtp: row.pendingOtp,
+      emailVerified: row.emailVerified,
+      budgetAlertPrefsJson: row.budgetAlertPrefsJson,
     );
   }
 }

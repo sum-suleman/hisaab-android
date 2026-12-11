@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/providers/database_providers.dart';
+import '../../data/services/auth_controller.dart';
 import '../../data/services/financial_capture_bridge.dart';
 import '../../domain/models/app_settings.dart';
 import '../common/hisaab_widgets.dart';
@@ -39,6 +41,7 @@ class SettingsState {
   const SettingsState({
     required this.displayName,
     required this.email,
+    required this.photoUrl,
     required this.smsSenders,
     required this.bankingApps,
     required this.appLockEnabled,
@@ -47,6 +50,7 @@ class SettingsState {
 
   final String displayName;
   final String email;
+  final String? photoUrl;
   final List<AllowlistEntry> smsSenders;
   final List<AllowlistEntry> bankingApps;
   final bool appLockEnabled;
@@ -67,6 +71,7 @@ class SettingsState {
     return SettingsState(
       displayName: displayName,
       email: email,
+      photoUrl: photoUrl,
       smsSenders: smsSenders ?? this.smsSenders,
       bankingApps: bankingApps ?? this.bankingApps,
       appLockEnabled: appLockEnabled ?? this.appLockEnabled,
@@ -117,7 +122,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
     ),
   ];
 
-  bool _storeRawText = false;
 
   AppSettings get _currentDomainSettings =>
       ref.read(appSettingsStreamProvider).asData?.value ?? const AppSettings();
@@ -166,10 +170,11 @@ class SettingsNotifier extends Notifier<SettingsState> {
     ];
 
     return SettingsState(
-      displayName: 'Suleman Shahzad',
-      email: 'suleman@example.com',
+      displayName: settings.displayName.isEmpty ? 'Guest' : settings.displayName,
+      email: settings.email,
+      photoUrl: settings.photoUrl,
       appLockEnabled: settings.biometricLockEnabled,
-      storeRawText: _storeRawText,
+      storeRawText: settings.storeRawText,
       smsSenders: smsEntries,
       bankingApps: appEntries,
     );
@@ -250,13 +255,19 @@ class SettingsNotifier extends Notifier<SettingsState> {
     );
   }
 
-  void setStoreRawText(bool value) {
-    _storeRawText = value;
+  Future<void> setStoreRawText(bool value) async {
+    final current = _currentDomainSettings;
+    await ref.read(transactionRepositoryProvider).updateSettings(
+          current.copyWith(storeRawText: value),
+        );
     state = state.copyWith(storeRawText: value);
   }
 
-  Future<void> wipeAllLocalData() async {
-    await ref.read(transactionRepositoryProvider).clearAllData();
+  Future<void> setBudgetAlertPrefsJson(String value) async {
+    final current = _currentDomainSettings;
+    await ref.read(transactionRepositoryProvider).updateSettings(
+          current.copyWith(budgetAlertPrefsJson: value),
+        );
   }
 }
 
@@ -390,7 +401,7 @@ class SettingsScreen extends ConsumerWidget {
     bool value,
   ) async {
     if (!value) {
-      ref.read(settingsProvider.notifier).setStoreRawText(false);
+      await ref.read(settingsProvider.notifier).setStoreRawText(false);
       return;
     }
     final c = context.hc;
@@ -421,8 +432,55 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      ref.read(settingsProvider.notifier).setStoreRawText(true);
+      await ref.read(settingsProvider.notifier).setStoreRawText(true);
     }
+  }
+
+  Future<void> _showBudgetAlertSheet(BuildContext context, WidgetRef ref) async {
+    final raw = ref.read(appSettingsStreamProvider).asData?.value.budgetAlertPrefsJson ?? '{}';
+    Map<String, dynamic> prefs;
+    try {
+      prefs = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      prefs = <String, dynamic>{};
+    }
+    var at80 = prefs['at80'] as bool? ?? true;
+    var at100 = prefs['at100'] as bool? ?? true;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Budget alerts', style: context.ts.titleM),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Notify at 80% of budget'),
+                value: at80,
+                onChanged: (value) {
+                  setSheetState(() => at80 = value);
+                  unawaited(ref.read(settingsProvider.notifier).setBudgetAlertPrefsJson(
+                    jsonEncode(<String, bool>{'at80': at80, 'at100': at100}),
+                  ));
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Notify at 100% of budget'),
+                value: at100,
+                onChanged: (value) {
+                  setSheetState(() => at100 = value);
+                  unawaited(ref.read(settingsProvider.notifier).setBudgetAlertPrefsJson(
+                    jsonEncode(<String, bool>{'at80': at80, 'at100': at100}),
+                  ));
+                },
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -455,10 +513,8 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      await ref.read(settingsProvider.notifier).wipeAllLocalData();
-      if (context.mounted) {
-        _toast(context, 'All local data has been erased.');
-      }
+      await ref.read(authControllerProvider.notifier).deleteAccountAndData();
+      if (context.mounted) _toast(context, 'All local data has been erased.');
     }
   }
 
@@ -467,6 +523,7 @@ class SettingsScreen extends ConsumerWidget {
     final c = context.hc;
     final s = context.ts;
     final state = ref.watch(settingsProvider);
+    final persistedSettings = ref.watch(appSettingsStreamProvider).asData?.value ?? const AppSettings();
     final notifier = ref.read(settingsProvider.notifier);
 
     return ListView(
@@ -485,22 +542,15 @@ class SettingsScreen extends ConsumerWidget {
                   height: 68,
                   child: Stack(
                     children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: c.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          state.initial,
-                          style: s.amount.copyWith(
-                            fontSize: 28,
-                            height: 1.2,
-                            color: c.onPrimary,
-                          ),
-                        ),
+                      CircleAvatar(
+                        radius: 32,
+                        backgroundColor: c.primary,
+                        backgroundImage: (persistedSettings.photoUrl?.isNotEmpty ?? false)
+                            ? NetworkImage(persistedSettings.photoUrl!)
+                            : null,
+                        child: (persistedSettings.photoUrl?.isNotEmpty ?? false)
+                            ? null
+                            : Text((persistedSettings.displayName.trim().isEmpty ? 'G' : persistedSettings.displayName.trim().substring(0, 1).toUpperCase()), style: s.amount.copyWith(fontSize: 28, color: c.onPrimary)),
                       ),
                       Positioned(
                         right: 0,
@@ -529,10 +579,10 @@ class SettingsScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(state.displayName, style: s.titleM),
+                    Text(persistedSettings.displayName.trim().isEmpty ? 'Guest' : persistedSettings.displayName.trim(), style: s.titleM),
                     const SizedBox(height: 2),
                     Text(
-                      state.email,
+                      persistedSettings.email,
                       style: s.caption.copyWith(color: c.textMuted),
                     ),
                     const SizedBox(height: 4),
@@ -637,11 +687,19 @@ class SettingsScreen extends ConsumerWidget {
               ),
               Divider(color: c.border),
               _SettingTile(
+                icon: Icons.notifications_active_rounded,
+                title: 'Budget alerts',
+                subtitle: 'Choose when Hisaab warns about your budget',
+                trailing: Icon(Icons.chevron_right_rounded, color: c.textMuted),
+                onTap: () => _showBudgetAlertSheet(context, ref),
+              ),
+              Divider(color: c.border),
+              _SettingTile(
                 icon: Icons.description_rounded,
                 title: 'Store raw SMS/notification text locally',
                 subtitle: 'Off by default. Raw text never leaves this device.',
                 trailing: Switch(
-                  value: state.storeRawText,
+                  value: persistedSettings.storeRawText,
                   onChanged: (value) => _confirmRawText(context, ref, value),
                 ),
               ),
@@ -679,6 +737,15 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () async {
+            await ref.read(authControllerProvider.notifier).signOut();
+            if (context.mounted) _toast(context, 'Signed out.');
+          },
+          icon: const Icon(Icons.logout_rounded),
+          label: const Text('Sign Out'),
         ),
         const SizedBox(height: 20),
         Material(

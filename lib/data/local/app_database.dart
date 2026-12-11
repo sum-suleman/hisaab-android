@@ -24,12 +24,29 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (Migrator m) async {
           await m.createAll();
+        },
+        onUpgrade: (Migrator m, int from, int to) async {
+          if (from < 2) {
+            await m.addColumn(appPreferences, appPreferences.displayName);
+            await m.addColumn(appPreferences, appPreferences.email);
+            await m.addColumn(appPreferences, appPreferences.photoUrl);
+            await m.addColumn(appPreferences, appPreferences.authProvider);
+            await m.addColumn(appPreferences, appPreferences.isAuthenticated);
+            await m.addColumn(appPreferences, appPreferences.storeRawText);
+            await m.addColumn(appPreferences, appPreferences.passwordHash);
+            await m.addColumn(appPreferences, appPreferences.pendingOtp);
+            await m.addColumn(appPreferences, appPreferences.emailVerified);
+            await m.addColumn(
+              appPreferences,
+              appPreferences.budgetAlertPrefsJson,
+            );
+          }
         },
         beforeOpen: (OpeningDetails details) async {
           await customStatement('PRAGMA foreign_keys = ON;');

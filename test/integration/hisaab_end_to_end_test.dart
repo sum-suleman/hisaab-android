@@ -6,6 +6,7 @@ import 'package:hisaab/data/local/app_database.dart';
 import 'package:hisaab/data/providers/database_providers.dart';
 import 'package:hisaab/data/repositories/drift_transaction_repository.dart';
 import 'package:hisaab/data/services/app_lock_service.dart';
+import 'package:hisaab/data/services/google_auth_gateway.dart';
 import 'package:hisaab/domain/models/app_settings.dart';
 import 'package:hisaab/main.dart';
 
@@ -32,7 +33,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          googleAuthGatewayProvider.overrideWithValue(FakeGoogleAuthGateway()),
+        ],
         child: const HisaabApp(),
       ),
     );
@@ -80,6 +84,7 @@ void main() {
         const AppSettings(
           onboardingCompleted: true,
           biometricLockEnabled: true,
+          isAuthenticated: true,
         ),
       );
     });
@@ -88,6 +93,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          googleAuthGatewayProvider.overrideWithValue(FakeGoogleAuthGateway()),
           biometricAuthenticatorProvider
               .overrideWithValue(_SuccessBiometricAuth()),
         ],

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme/app_theme.dart';
 import 'data/providers/database_providers.dart';
 import 'data/services/app_lock_service.dart';
+import 'data/services/auth_controller.dart';
 import 'data/services/financial_capture_bridge.dart';
 import 'domain/models/app_settings.dart';
 import 'presentation/auth/auth_screen.dart';
@@ -105,7 +106,9 @@ class _ProductionLaunchShellState
       return;
     }
     final unlocked = ref.read(appLockControllerProvider).isUnlocked;
-    if (settings.biometricLockEnabled && !unlocked) {
+    if (!settings.isAuthenticated) {
+      _stage = _LaunchStage.auth;
+    } else if (settings.biometricLockEnabled && !unlocked) {
       _stage = _LaunchStage.lock;
     } else {
       _stage = _LaunchStage.app;
@@ -140,6 +143,12 @@ class _ProductionLaunchShellState
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(launchSettingsProvider);
+    final auth = ref.watch(authControllerProvider);
+    if (_initializedFromDb && _stage == _LaunchStage.app && !auth.isAuthenticated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _stage = _LaunchStage.auth);
+      });
+    }
 
     if (!_initializedFromDb && settingsAsync.hasValue) {
       _resolveInitialStage(settingsAsync.requireValue);

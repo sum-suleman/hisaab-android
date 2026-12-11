@@ -11,6 +11,16 @@ class AppSettings {
     this.onboardingCompleted = false,
     this.allowlistedSenders = defaultAllowlistedSenders,
     this.allowlistedPackages = defaultAllowlistedPackages,
+    this.displayName = '',
+    this.email = '',
+    this.photoUrl,
+    this.authProvider = 'none',
+    this.isAuthenticated = false,
+    this.storeRawText = false,
+    this.passwordHash,
+    this.pendingOtp,
+    this.emailVerified = false,
+    this.budgetAlertPrefsJson = '{}',
   });
 
   /// Verified Pakistani bank SMS shortcodes and sender IDs (allowlist-only).
@@ -55,6 +65,16 @@ class AppSettings {
   final bool onboardingCompleted;
   final List<String> allowlistedSenders;
   final List<String> allowlistedPackages;
+  final String displayName;
+  final String email;
+  final String? photoUrl;
+  final String authProvider;
+  final bool isAuthenticated;
+  final bool storeRawText;
+  final String? passwordHash;
+  final String? pendingOtp;
+  final bool emailVerified;
+  final String budgetAlertPrefsJson;
 
   String encodeSendersJson() => jsonEncode(allowlistedSenders);
 
@@ -81,6 +101,16 @@ class AppSettings {
     bool? onboardingCompleted,
     List<String>? allowlistedSenders,
     List<String>? allowlistedPackages,
+    String? displayName,
+    String? email,
+    Object? photoUrl = _unset,
+    String? authProvider,
+    bool? isAuthenticated,
+    bool? storeRawText,
+    Object? passwordHash = _unset,
+    Object? pendingOtp = _unset,
+    bool? emailVerified,
+    String? budgetAlertPrefsJson,
   }) {
     return AppSettings(
       monthlyBudget: monthlyBudget ?? this.monthlyBudget,
@@ -92,6 +122,22 @@ class AppSettings {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       allowlistedSenders: allowlistedSenders ?? this.allowlistedSenders,
       allowlistedPackages: allowlistedPackages ?? this.allowlistedPackages,
+      displayName: displayName ?? this.displayName,
+      email: email ?? this.email,
+      photoUrl:
+          identical(photoUrl, _unset) ? this.photoUrl : photoUrl as String?,
+      authProvider: authProvider ?? this.authProvider,
+      isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+      storeRawText: storeRawText ?? this.storeRawText,
+      passwordHash: identical(passwordHash, _unset)
+          ? this.passwordHash
+          : passwordHash as String?,
+      pendingOtp:
+          identical(pendingOtp, _unset) ? this.pendingOtp : pendingOtp as String?,
+      emailVerified: emailVerified ?? this.emailVerified,
+      budgetAlertPrefsJson: budgetAlertPrefsJson ?? this.budgetAlertPrefsJson,
     );
   }
 }
+
+const Object _unset = Object();

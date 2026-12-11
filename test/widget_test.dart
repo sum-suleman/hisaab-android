@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hisaab/data/local/app_database.dart';
 import 'package:hisaab/data/providers/database_providers.dart';
+import 'package:hisaab/data/services/google_auth_gateway.dart';
 import 'package:hisaab/main.dart';
 
 void main() {
@@ -16,6 +17,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
+          googleAuthGatewayProvider.overrideWithValue(FakeGoogleAuthGateway()),
         ],
         child: const HisaabApp(),
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/services/auth_controller.dart';
 import '../budgets/budgets_screen.dart';
 import '../common/hisaab_widgets.dart';
 import '../dashboard/dashboard_screen.dart';
@@ -39,8 +40,9 @@ class ProfileViewModel {
 
 /// HOOK: Connect to Riverpod provider (signed-in user profile).
 final profileViewModelProvider = Provider<ProfileViewModel>((ref) {
-  return const ProfileViewModel(
-    displayName: 'Suleman',
+  final auth = ref.watch(authControllerProvider);
+  return ProfileViewModel(
+    displayName: auth.displayName,
     greeting: 'Assalam-o-Alaikum,',
   );
 });

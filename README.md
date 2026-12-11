@@ -59,10 +59,9 @@ $$\text{Safe to Spend Today} = \frac{\text{Monthly Budget} - \text{Spent So Far}
 * **Smart Review Queue:** High-confidence template matches auto-confirm; ambiguous or fallback-parsed transactions queue cleanly for one-tap review.
 
 ### 2. Accounts, Authentication & Profile Management
-* **Continue with Google:** One-tap Google OAuth sign-in.
-* **Email & Password Authentication:** Full registration flow with mandatory **Email Verification**.
-* **OTP Password Recovery:** Self-service **Forgot Password** flow authenticated via a time-limited **6-digit Email OTP code**.
-* **User Profile & Avatar:** Upload, crop, and update profile avatar (cached locally and synced to cloud storage) alongside display name and currency preferences.
+* **Continue with Google:** Google Sign-In uses an injectable gateway, persists the returned name, email, and photo URL locally, and reports sign-in errors in the UI.
+* **Email & Password:** Local email registration, sign-in, verification state, and password recovery are wired to the auth controller. The current local-only implementation records verification and reset OTP state; delivering real verification links and OTP email requires an email backend.
+* **User Profile:** Settings displays the saved account profile and avatar, with initials when no photo is available. Sign-out returns to Auth, and Delete Account & All Data clears local app data.
 
 ### 3. Biometric & Device Security
 * **App Lock Gate (`local_auth`):** Instant lock/unlock using **Fingerprint, Face Unlock, or Android Device PIN/Pattern** on launch and resume, with configurable auto-lock timeout.
@@ -71,7 +70,7 @@ $$\text{Safe to Spend Today} = \frac{\text{Monthly Budget} - \text{Spent So Far}
 * **Safe-to-Spend Hero Card:** Real-time daily spending allowance factoring in monthly budgets, current spend, upcoming recurring bills, and days left in the month.
 * **Interactive Charts (`fl_chart`):** Category spending donut/pie breakdown, daily/weekly cash-flow bar trends, and budget burn-rate gauges.
 * **Statistical Forecasting & Anomaly Detection:** Month-end expense projection comparing **Moving Average vs. Simple Linear Regression**, recurring bill detection, and statistical unusual-spending flags.
-* **Always-Accessible Export Suite:** Persistent export menu on the Dashboard to generate and share **CSV** files, formatted **Excel (`.xlsx`)** workbooks, or upload directly to **Google Drive**.
+* **Always-Accessible Export Suite:** Export **CSV** and formatted **Excel (`.xlsx`)** workbooks, or back up and restore through Google Drive using scoped Drive file/app-data access. Google Drive backup uses the signed-in Google account.
 
 ### 5. Standard Google Play Flagship App Essentials
 * **Guided Onboarding & Prominent Disclosures:** Clean first-run walkthrough explaining permissions before system prompts appear.
@@ -108,7 +107,7 @@ To pass Google Play review and meet modern Android standards:
 - **Domain (`lib/domain/`):** Pure-Dart models, `TransactionRepository` & `PakistaniBankParser` (FNV-1a dedup)
 - **Data (`lib/data/`):** `AppDatabase`, `DriftTransactionRepository`, `AppLockController`, `FinancialCaptureBridge`, CSV/XLSX/Drive `HisaabExportService`
 - **UI (`lib/presentation/`):** Onboarding, Privacy Disclosure, Auth/BiometricLock, Safe-to-Spend Dashboard, Transactions, Budgets & Settings
-- **SQLite & Roadmap:** `transactions`, `merchant_aliases`, `category_budgets`, `app_preferences` implemented with 18 passing tests; live cloud sync & signed Play `.aab` planned
+- **SQLite:** Drift schema v2 stores transactions, merchant aliases, category budgets, authentication profile, raw-text preference, and budget-alert preference JSON. Google Drive backup/export is implemented; a separate always-on cloud database sync is not part of this local-first release.
 
 ---
 
@@ -125,8 +124,8 @@ flutter pub get
 # 3. Regenerate Drift SQLite code after schema changes
 dart run build_runner build --delete-conflicting-outputs
 
-# 4. Run pure-Dart unit & widget test suite (parsers, shop aliases, deduplicator, forecast)
-flutter test
+# 4. Analyze and run the unit, widget, and integration tests
+flutter analyze && flutter test
 
 # 5. Build signed Android App Bundle (.aab) for Google Play Console
 flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols

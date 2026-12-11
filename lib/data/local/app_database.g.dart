@@ -1663,6 +1663,130 @@ class $AppPreferencesTable extends AppPreferences
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       );
+  static const VerificationMeta _displayNameMeta = const VerificationMeta(
+    'displayName',
+  );
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+    'display_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _emailMeta = const VerificationMeta('email');
+  @override
+  late final GeneratedColumn<String> email = GeneratedColumn<String>(
+    'email',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _photoUrlMeta = const VerificationMeta(
+    'photoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> photoUrl = GeneratedColumn<String>(
+    'photo_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _authProviderMeta = const VerificationMeta(
+    'authProvider',
+  );
+  @override
+  late final GeneratedColumn<String> authProvider = GeneratedColumn<String>(
+    'auth_provider',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('none'),
+  );
+  static const VerificationMeta _isAuthenticatedMeta = const VerificationMeta(
+    'isAuthenticated',
+  );
+  @override
+  late final GeneratedColumn<bool> isAuthenticated = GeneratedColumn<bool>(
+    'is_authenticated',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_authenticated" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _storeRawTextMeta = const VerificationMeta(
+    'storeRawText',
+  );
+  @override
+  late final GeneratedColumn<bool> storeRawText = GeneratedColumn<bool>(
+    'store_raw_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("store_raw_text" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _passwordHashMeta = const VerificationMeta(
+    'passwordHash',
+  );
+  @override
+  late final GeneratedColumn<String> passwordHash = GeneratedColumn<String>(
+    'password_hash',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pendingOtpMeta = const VerificationMeta(
+    'pendingOtp',
+  );
+  @override
+  late final GeneratedColumn<String> pendingOtp = GeneratedColumn<String>(
+    'pending_otp',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _emailVerifiedMeta = const VerificationMeta(
+    'emailVerified',
+  );
+  @override
+  late final GeneratedColumn<bool> emailVerified = GeneratedColumn<bool>(
+    'email_verified',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("email_verified" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _budgetAlertPrefsJsonMeta =
+      const VerificationMeta('budgetAlertPrefsJson');
+  @override
+  late final GeneratedColumn<String> budgetAlertPrefsJson =
+      GeneratedColumn<String>(
+        'budget_alert_prefs_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('{}'),
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1674,6 +1798,16 @@ class $AppPreferencesTable extends AppPreferences
     onboardingCompleted,
     allowlistedSendersJson,
     allowlistedPackagesJson,
+    displayName,
+    email,
+    photoUrl,
+    authProvider,
+    isAuthenticated,
+    storeRawText,
+    passwordHash,
+    pendingOtp,
+    emailVerified,
+    budgetAlertPrefsJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1763,6 +1897,87 @@ class $AppPreferencesTable extends AppPreferences
     } else if (isInserting) {
       context.missing(_allowlistedPackagesJsonMeta);
     }
+    if (data.containsKey('display_name')) {
+      context.handle(
+        _displayNameMeta,
+        displayName.isAcceptableOrUnknown(
+          data['display_name']!,
+          _displayNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('email')) {
+      context.handle(
+        _emailMeta,
+        email.isAcceptableOrUnknown(data['email']!, _emailMeta),
+      );
+    }
+    if (data.containsKey('photo_url')) {
+      context.handle(
+        _photoUrlMeta,
+        photoUrl.isAcceptableOrUnknown(data['photo_url']!, _photoUrlMeta),
+      );
+    }
+    if (data.containsKey('auth_provider')) {
+      context.handle(
+        _authProviderMeta,
+        authProvider.isAcceptableOrUnknown(
+          data['auth_provider']!,
+          _authProviderMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_authenticated')) {
+      context.handle(
+        _isAuthenticatedMeta,
+        isAuthenticated.isAcceptableOrUnknown(
+          data['is_authenticated']!,
+          _isAuthenticatedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('store_raw_text')) {
+      context.handle(
+        _storeRawTextMeta,
+        storeRawText.isAcceptableOrUnknown(
+          data['store_raw_text']!,
+          _storeRawTextMeta,
+        ),
+      );
+    }
+    if (data.containsKey('password_hash')) {
+      context.handle(
+        _passwordHashMeta,
+        passwordHash.isAcceptableOrUnknown(
+          data['password_hash']!,
+          _passwordHashMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pending_otp')) {
+      context.handle(
+        _pendingOtpMeta,
+        pendingOtp.isAcceptableOrUnknown(data['pending_otp']!, _pendingOtpMeta),
+      );
+    }
+    if (data.containsKey('email_verified')) {
+      context.handle(
+        _emailVerifiedMeta,
+        emailVerified.isAcceptableOrUnknown(
+          data['email_verified']!,
+          _emailVerifiedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('budget_alert_prefs_json')) {
+      context.handle(
+        _budgetAlertPrefsJsonMeta,
+        budgetAlertPrefsJson.isAcceptableOrUnknown(
+          data['budget_alert_prefs_json']!,
+          _budgetAlertPrefsJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1808,6 +2023,46 @@ class $AppPreferencesTable extends AppPreferences
         DriftSqlType.string,
         data['${effectivePrefix}allowlisted_packages_json'],
       )!,
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      )!,
+      email: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}email'],
+      )!,
+      photoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_url'],
+      ),
+      authProvider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}auth_provider'],
+      )!,
+      isAuthenticated: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_authenticated'],
+      )!,
+      storeRawText: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}store_raw_text'],
+      )!,
+      passwordHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}password_hash'],
+      ),
+      pendingOtp: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pending_otp'],
+      ),
+      emailVerified: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}email_verified'],
+      )!,
+      budgetAlertPrefsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}budget_alert_prefs_json'],
+      )!,
     );
   }
 
@@ -1828,6 +2083,18 @@ class AppPreferenceRow extends DataClass
   final bool onboardingCompleted;
   final String allowlistedSendersJson;
   final String allowlistedPackagesJson;
+  final String displayName;
+  final String email;
+  final String? photoUrl;
+
+  /// 'none' | 'google' | 'email' | 'guest'
+  final String authProvider;
+  final bool isAuthenticated;
+  final bool storeRawText;
+  final String? passwordHash;
+  final String? pendingOtp;
+  final bool emailVerified;
+  final String budgetAlertPrefsJson;
   const AppPreferenceRow({
     required this.id,
     required this.monthlyBudget,
@@ -1838,6 +2105,16 @@ class AppPreferenceRow extends DataClass
     required this.onboardingCompleted,
     required this.allowlistedSendersJson,
     required this.allowlistedPackagesJson,
+    required this.displayName,
+    required this.email,
+    this.photoUrl,
+    required this.authProvider,
+    required this.isAuthenticated,
+    required this.storeRawText,
+    this.passwordHash,
+    this.pendingOtp,
+    required this.emailVerified,
+    required this.budgetAlertPrefsJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1855,6 +2132,22 @@ class AppPreferenceRow extends DataClass
     map['allowlisted_packages_json'] = Variable<String>(
       allowlistedPackagesJson,
     );
+    map['display_name'] = Variable<String>(displayName);
+    map['email'] = Variable<String>(email);
+    if (!nullToAbsent || photoUrl != null) {
+      map['photo_url'] = Variable<String>(photoUrl);
+    }
+    map['auth_provider'] = Variable<String>(authProvider);
+    map['is_authenticated'] = Variable<bool>(isAuthenticated);
+    map['store_raw_text'] = Variable<bool>(storeRawText);
+    if (!nullToAbsent || passwordHash != null) {
+      map['password_hash'] = Variable<String>(passwordHash);
+    }
+    if (!nullToAbsent || pendingOtp != null) {
+      map['pending_otp'] = Variable<String>(pendingOtp);
+    }
+    map['email_verified'] = Variable<bool>(emailVerified);
+    map['budget_alert_prefs_json'] = Variable<String>(budgetAlertPrefsJson);
     return map;
   }
 
@@ -1869,6 +2162,22 @@ class AppPreferenceRow extends DataClass
       onboardingCompleted: Value(onboardingCompleted),
       allowlistedSendersJson: Value(allowlistedSendersJson),
       allowlistedPackagesJson: Value(allowlistedPackagesJson),
+      displayName: Value(displayName),
+      email: Value(email),
+      photoUrl: photoUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoUrl),
+      authProvider: Value(authProvider),
+      isAuthenticated: Value(isAuthenticated),
+      storeRawText: Value(storeRawText),
+      passwordHash: passwordHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(passwordHash),
+      pendingOtp: pendingOtp == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pendingOtp),
+      emailVerified: Value(emailVerified),
+      budgetAlertPrefsJson: Value(budgetAlertPrefsJson),
     );
   }
 
@@ -1897,6 +2206,18 @@ class AppPreferenceRow extends DataClass
       allowlistedPackagesJson: serializer.fromJson<String>(
         json['allowlistedPackagesJson'],
       ),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      email: serializer.fromJson<String>(json['email']),
+      photoUrl: serializer.fromJson<String?>(json['photoUrl']),
+      authProvider: serializer.fromJson<String>(json['authProvider']),
+      isAuthenticated: serializer.fromJson<bool>(json['isAuthenticated']),
+      storeRawText: serializer.fromJson<bool>(json['storeRawText']),
+      passwordHash: serializer.fromJson<String?>(json['passwordHash']),
+      pendingOtp: serializer.fromJson<String?>(json['pendingOtp']),
+      emailVerified: serializer.fromJson<bool>(json['emailVerified']),
+      budgetAlertPrefsJson: serializer.fromJson<String>(
+        json['budgetAlertPrefsJson'],
+      ),
     );
   }
   @override
@@ -1918,6 +2239,16 @@ class AppPreferenceRow extends DataClass
       'allowlistedPackagesJson': serializer.toJson<String>(
         allowlistedPackagesJson,
       ),
+      'displayName': serializer.toJson<String>(displayName),
+      'email': serializer.toJson<String>(email),
+      'photoUrl': serializer.toJson<String?>(photoUrl),
+      'authProvider': serializer.toJson<String>(authProvider),
+      'isAuthenticated': serializer.toJson<bool>(isAuthenticated),
+      'storeRawText': serializer.toJson<bool>(storeRawText),
+      'passwordHash': serializer.toJson<String?>(passwordHash),
+      'pendingOtp': serializer.toJson<String?>(pendingOtp),
+      'emailVerified': serializer.toJson<bool>(emailVerified),
+      'budgetAlertPrefsJson': serializer.toJson<String>(budgetAlertPrefsJson),
     };
   }
 
@@ -1931,6 +2262,16 @@ class AppPreferenceRow extends DataClass
     bool? onboardingCompleted,
     String? allowlistedSendersJson,
     String? allowlistedPackagesJson,
+    String? displayName,
+    String? email,
+    Value<String?> photoUrl = const Value.absent(),
+    String? authProvider,
+    bool? isAuthenticated,
+    bool? storeRawText,
+    Value<String?> passwordHash = const Value.absent(),
+    Value<String?> pendingOtp = const Value.absent(),
+    bool? emailVerified,
+    String? budgetAlertPrefsJson,
   }) => AppPreferenceRow(
     id: id ?? this.id,
     monthlyBudget: monthlyBudget ?? this.monthlyBudget,
@@ -1944,6 +2285,16 @@ class AppPreferenceRow extends DataClass
         allowlistedSendersJson ?? this.allowlistedSendersJson,
     allowlistedPackagesJson:
         allowlistedPackagesJson ?? this.allowlistedPackagesJson,
+    displayName: displayName ?? this.displayName,
+    email: email ?? this.email,
+    photoUrl: photoUrl.present ? photoUrl.value : this.photoUrl,
+    authProvider: authProvider ?? this.authProvider,
+    isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+    storeRawText: storeRawText ?? this.storeRawText,
+    passwordHash: passwordHash.present ? passwordHash.value : this.passwordHash,
+    pendingOtp: pendingOtp.present ? pendingOtp.value : this.pendingOtp,
+    emailVerified: emailVerified ?? this.emailVerified,
+    budgetAlertPrefsJson: budgetAlertPrefsJson ?? this.budgetAlertPrefsJson,
   );
   AppPreferenceRow copyWithCompanion(AppPreferencesCompanion data) {
     return AppPreferenceRow(
@@ -1972,6 +2323,32 @@ class AppPreferenceRow extends DataClass
       allowlistedPackagesJson: data.allowlistedPackagesJson.present
           ? data.allowlistedPackagesJson.value
           : this.allowlistedPackagesJson,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      email: data.email.present ? data.email.value : this.email,
+      photoUrl: data.photoUrl.present ? data.photoUrl.value : this.photoUrl,
+      authProvider: data.authProvider.present
+          ? data.authProvider.value
+          : this.authProvider,
+      isAuthenticated: data.isAuthenticated.present
+          ? data.isAuthenticated.value
+          : this.isAuthenticated,
+      storeRawText: data.storeRawText.present
+          ? data.storeRawText.value
+          : this.storeRawText,
+      passwordHash: data.passwordHash.present
+          ? data.passwordHash.value
+          : this.passwordHash,
+      pendingOtp: data.pendingOtp.present
+          ? data.pendingOtp.value
+          : this.pendingOtp,
+      emailVerified: data.emailVerified.present
+          ? data.emailVerified.value
+          : this.emailVerified,
+      budgetAlertPrefsJson: data.budgetAlertPrefsJson.present
+          ? data.budgetAlertPrefsJson.value
+          : this.budgetAlertPrefsJson,
     );
   }
 
@@ -1986,7 +2363,17 @@ class AppPreferenceRow extends DataClass
           ..write('notificationCaptureEnabled: $notificationCaptureEnabled, ')
           ..write('onboardingCompleted: $onboardingCompleted, ')
           ..write('allowlistedSendersJson: $allowlistedSendersJson, ')
-          ..write('allowlistedPackagesJson: $allowlistedPackagesJson')
+          ..write('allowlistedPackagesJson: $allowlistedPackagesJson, ')
+          ..write('displayName: $displayName, ')
+          ..write('email: $email, ')
+          ..write('photoUrl: $photoUrl, ')
+          ..write('authProvider: $authProvider, ')
+          ..write('isAuthenticated: $isAuthenticated, ')
+          ..write('storeRawText: $storeRawText, ')
+          ..write('passwordHash: $passwordHash, ')
+          ..write('pendingOtp: $pendingOtp, ')
+          ..write('emailVerified: $emailVerified, ')
+          ..write('budgetAlertPrefsJson: $budgetAlertPrefsJson')
           ..write(')'))
         .toString();
   }
@@ -2002,6 +2389,16 @@ class AppPreferenceRow extends DataClass
     onboardingCompleted,
     allowlistedSendersJson,
     allowlistedPackagesJson,
+    displayName,
+    email,
+    photoUrl,
+    authProvider,
+    isAuthenticated,
+    storeRawText,
+    passwordHash,
+    pendingOtp,
+    emailVerified,
+    budgetAlertPrefsJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -2015,7 +2412,17 @@ class AppPreferenceRow extends DataClass
           other.notificationCaptureEnabled == this.notificationCaptureEnabled &&
           other.onboardingCompleted == this.onboardingCompleted &&
           other.allowlistedSendersJson == this.allowlistedSendersJson &&
-          other.allowlistedPackagesJson == this.allowlistedPackagesJson);
+          other.allowlistedPackagesJson == this.allowlistedPackagesJson &&
+          other.displayName == this.displayName &&
+          other.email == this.email &&
+          other.photoUrl == this.photoUrl &&
+          other.authProvider == this.authProvider &&
+          other.isAuthenticated == this.isAuthenticated &&
+          other.storeRawText == this.storeRawText &&
+          other.passwordHash == this.passwordHash &&
+          other.pendingOtp == this.pendingOtp &&
+          other.emailVerified == this.emailVerified &&
+          other.budgetAlertPrefsJson == this.budgetAlertPrefsJson);
 }
 
 class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
@@ -2028,6 +2435,16 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
   final Value<bool> onboardingCompleted;
   final Value<String> allowlistedSendersJson;
   final Value<String> allowlistedPackagesJson;
+  final Value<String> displayName;
+  final Value<String> email;
+  final Value<String?> photoUrl;
+  final Value<String> authProvider;
+  final Value<bool> isAuthenticated;
+  final Value<bool> storeRawText;
+  final Value<String?> passwordHash;
+  final Value<String?> pendingOtp;
+  final Value<bool> emailVerified;
+  final Value<String> budgetAlertPrefsJson;
   const AppPreferencesCompanion({
     this.id = const Value.absent(),
     this.monthlyBudget = const Value.absent(),
@@ -2038,6 +2455,16 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
     this.onboardingCompleted = const Value.absent(),
     this.allowlistedSendersJson = const Value.absent(),
     this.allowlistedPackagesJson = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.email = const Value.absent(),
+    this.photoUrl = const Value.absent(),
+    this.authProvider = const Value.absent(),
+    this.isAuthenticated = const Value.absent(),
+    this.storeRawText = const Value.absent(),
+    this.passwordHash = const Value.absent(),
+    this.pendingOtp = const Value.absent(),
+    this.emailVerified = const Value.absent(),
+    this.budgetAlertPrefsJson = const Value.absent(),
   });
   AppPreferencesCompanion.insert({
     this.id = const Value.absent(),
@@ -2049,6 +2476,16 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
     this.onboardingCompleted = const Value.absent(),
     required String allowlistedSendersJson,
     required String allowlistedPackagesJson,
+    this.displayName = const Value.absent(),
+    this.email = const Value.absent(),
+    this.photoUrl = const Value.absent(),
+    this.authProvider = const Value.absent(),
+    this.isAuthenticated = const Value.absent(),
+    this.storeRawText = const Value.absent(),
+    this.passwordHash = const Value.absent(),
+    this.pendingOtp = const Value.absent(),
+    this.emailVerified = const Value.absent(),
+    this.budgetAlertPrefsJson = const Value.absent(),
   }) : allowlistedSendersJson = Value(allowlistedSendersJson),
        allowlistedPackagesJson = Value(allowlistedPackagesJson);
   static Insertable<AppPreferenceRow> custom({
@@ -2061,6 +2498,16 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
     Expression<bool>? onboardingCompleted,
     Expression<String>? allowlistedSendersJson,
     Expression<String>? allowlistedPackagesJson,
+    Expression<String>? displayName,
+    Expression<String>? email,
+    Expression<String>? photoUrl,
+    Expression<String>? authProvider,
+    Expression<bool>? isAuthenticated,
+    Expression<bool>? storeRawText,
+    Expression<String>? passwordHash,
+    Expression<String>? pendingOtp,
+    Expression<bool>? emailVerified,
+    Expression<String>? budgetAlertPrefsJson,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2077,6 +2524,17 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
         'allowlisted_senders_json': allowlistedSendersJson,
       if (allowlistedPackagesJson != null)
         'allowlisted_packages_json': allowlistedPackagesJson,
+      if (displayName != null) 'display_name': displayName,
+      if (email != null) 'email': email,
+      if (photoUrl != null) 'photo_url': photoUrl,
+      if (authProvider != null) 'auth_provider': authProvider,
+      if (isAuthenticated != null) 'is_authenticated': isAuthenticated,
+      if (storeRawText != null) 'store_raw_text': storeRawText,
+      if (passwordHash != null) 'password_hash': passwordHash,
+      if (pendingOtp != null) 'pending_otp': pendingOtp,
+      if (emailVerified != null) 'email_verified': emailVerified,
+      if (budgetAlertPrefsJson != null)
+        'budget_alert_prefs_json': budgetAlertPrefsJson,
     });
   }
 
@@ -2090,6 +2548,16 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
     Value<bool>? onboardingCompleted,
     Value<String>? allowlistedSendersJson,
     Value<String>? allowlistedPackagesJson,
+    Value<String>? displayName,
+    Value<String>? email,
+    Value<String?>? photoUrl,
+    Value<String>? authProvider,
+    Value<bool>? isAuthenticated,
+    Value<bool>? storeRawText,
+    Value<String?>? passwordHash,
+    Value<String?>? pendingOtp,
+    Value<bool>? emailVerified,
+    Value<String>? budgetAlertPrefsJson,
   }) {
     return AppPreferencesCompanion(
       id: id ?? this.id,
@@ -2104,6 +2572,16 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
           allowlistedSendersJson ?? this.allowlistedSendersJson,
       allowlistedPackagesJson:
           allowlistedPackagesJson ?? this.allowlistedPackagesJson,
+      displayName: displayName ?? this.displayName,
+      email: email ?? this.email,
+      photoUrl: photoUrl ?? this.photoUrl,
+      authProvider: authProvider ?? this.authProvider,
+      isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+      storeRawText: storeRawText ?? this.storeRawText,
+      passwordHash: passwordHash ?? this.passwordHash,
+      pendingOtp: pendingOtp ?? this.pendingOtp,
+      emailVerified: emailVerified ?? this.emailVerified,
+      budgetAlertPrefsJson: budgetAlertPrefsJson ?? this.budgetAlertPrefsJson,
     );
   }
 
@@ -2145,6 +2623,38 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
         allowlistedPackagesJson.value,
       );
     }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (email.present) {
+      map['email'] = Variable<String>(email.value);
+    }
+    if (photoUrl.present) {
+      map['photo_url'] = Variable<String>(photoUrl.value);
+    }
+    if (authProvider.present) {
+      map['auth_provider'] = Variable<String>(authProvider.value);
+    }
+    if (isAuthenticated.present) {
+      map['is_authenticated'] = Variable<bool>(isAuthenticated.value);
+    }
+    if (storeRawText.present) {
+      map['store_raw_text'] = Variable<bool>(storeRawText.value);
+    }
+    if (passwordHash.present) {
+      map['password_hash'] = Variable<String>(passwordHash.value);
+    }
+    if (pendingOtp.present) {
+      map['pending_otp'] = Variable<String>(pendingOtp.value);
+    }
+    if (emailVerified.present) {
+      map['email_verified'] = Variable<bool>(emailVerified.value);
+    }
+    if (budgetAlertPrefsJson.present) {
+      map['budget_alert_prefs_json'] = Variable<String>(
+        budgetAlertPrefsJson.value,
+      );
+    }
     return map;
   }
 
@@ -2159,7 +2669,17 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreferenceRow> {
           ..write('notificationCaptureEnabled: $notificationCaptureEnabled, ')
           ..write('onboardingCompleted: $onboardingCompleted, ')
           ..write('allowlistedSendersJson: $allowlistedSendersJson, ')
-          ..write('allowlistedPackagesJson: $allowlistedPackagesJson')
+          ..write('allowlistedPackagesJson: $allowlistedPackagesJson, ')
+          ..write('displayName: $displayName, ')
+          ..write('email: $email, ')
+          ..write('photoUrl: $photoUrl, ')
+          ..write('authProvider: $authProvider, ')
+          ..write('isAuthenticated: $isAuthenticated, ')
+          ..write('storeRawText: $storeRawText, ')
+          ..write('passwordHash: $passwordHash, ')
+          ..write('pendingOtp: $pendingOtp, ')
+          ..write('emailVerified: $emailVerified, ')
+          ..write('budgetAlertPrefsJson: $budgetAlertPrefsJson')
           ..write(')'))
         .toString();
   }
@@ -3010,6 +3530,16 @@ typedef $$AppPreferencesTableCreateCompanionBuilder =
       Value<bool> onboardingCompleted,
       required String allowlistedSendersJson,
       required String allowlistedPackagesJson,
+      Value<String> displayName,
+      Value<String> email,
+      Value<String?> photoUrl,
+      Value<String> authProvider,
+      Value<bool> isAuthenticated,
+      Value<bool> storeRawText,
+      Value<String?> passwordHash,
+      Value<String?> pendingOtp,
+      Value<bool> emailVerified,
+      Value<String> budgetAlertPrefsJson,
     });
 typedef $$AppPreferencesTableUpdateCompanionBuilder =
     AppPreferencesCompanion Function({
@@ -3022,6 +3552,16 @@ typedef $$AppPreferencesTableUpdateCompanionBuilder =
       Value<bool> onboardingCompleted,
       Value<String> allowlistedSendersJson,
       Value<String> allowlistedPackagesJson,
+      Value<String> displayName,
+      Value<String> email,
+      Value<String?> photoUrl,
+      Value<String> authProvider,
+      Value<bool> isAuthenticated,
+      Value<bool> storeRawText,
+      Value<String?> passwordHash,
+      Value<String?> pendingOtp,
+      Value<bool> emailVerified,
+      Value<String> budgetAlertPrefsJson,
     });
 
 class $$AppPreferencesTableFilterComposer
@@ -3075,6 +3615,56 @@ class $$AppPreferencesTableFilterComposer
 
   ColumnFilters<String> get allowlistedPackagesJson => $composableBuilder(
     column: $table.allowlistedPackagesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get email => $composableBuilder(
+    column: $table.email,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoUrl => $composableBuilder(
+    column: $table.photoUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authProvider => $composableBuilder(
+    column: $table.authProvider,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isAuthenticated => $composableBuilder(
+    column: $table.isAuthenticated,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get storeRawText => $composableBuilder(
+    column: $table.storeRawText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get passwordHash => $composableBuilder(
+    column: $table.passwordHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pendingOtp => $composableBuilder(
+    column: $table.pendingOtp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get emailVerified => $composableBuilder(
+    column: $table.emailVerified,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get budgetAlertPrefsJson => $composableBuilder(
+    column: $table.budgetAlertPrefsJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3132,6 +3722,56 @@ class $$AppPreferencesTableOrderingComposer
     column: $table.allowlistedPackagesJson,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get email => $composableBuilder(
+    column: $table.email,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get photoUrl => $composableBuilder(
+    column: $table.photoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authProvider => $composableBuilder(
+    column: $table.authProvider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isAuthenticated => $composableBuilder(
+    column: $table.isAuthenticated,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get storeRawText => $composableBuilder(
+    column: $table.storeRawText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get passwordHash => $composableBuilder(
+    column: $table.passwordHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pendingOtp => $composableBuilder(
+    column: $table.pendingOtp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get emailVerified => $composableBuilder(
+    column: $table.emailVerified,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get budgetAlertPrefsJson => $composableBuilder(
+    column: $table.budgetAlertPrefsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppPreferencesTableAnnotationComposer
@@ -3185,6 +3825,52 @@ class $$AppPreferencesTableAnnotationComposer
     column: $table.allowlistedPackagesJson,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get email =>
+      $composableBuilder(column: $table.email, builder: (column) => column);
+
+  GeneratedColumn<String> get photoUrl =>
+      $composableBuilder(column: $table.photoUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get authProvider => $composableBuilder(
+    column: $table.authProvider,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isAuthenticated => $composableBuilder(
+    column: $table.isAuthenticated,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get storeRawText => $composableBuilder(
+    column: $table.storeRawText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get passwordHash => $composableBuilder(
+    column: $table.passwordHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pendingOtp => $composableBuilder(
+    column: $table.pendingOtp,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get emailVerified => $composableBuilder(
+    column: $table.emailVerified,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get budgetAlertPrefsJson => $composableBuilder(
+    column: $table.budgetAlertPrefsJson,
+    builder: (column) => column,
+  );
 }
 
 class $$AppPreferencesTableTableManager
@@ -3233,6 +3919,16 @@ class $$AppPreferencesTableTableManager
                 Value<bool> onboardingCompleted = const Value.absent(),
                 Value<String> allowlistedSendersJson = const Value.absent(),
                 Value<String> allowlistedPackagesJson = const Value.absent(),
+                Value<String> displayName = const Value.absent(),
+                Value<String> email = const Value.absent(),
+                Value<String?> photoUrl = const Value.absent(),
+                Value<String> authProvider = const Value.absent(),
+                Value<bool> isAuthenticated = const Value.absent(),
+                Value<bool> storeRawText = const Value.absent(),
+                Value<String?> passwordHash = const Value.absent(),
+                Value<String?> pendingOtp = const Value.absent(),
+                Value<bool> emailVerified = const Value.absent(),
+                Value<String> budgetAlertPrefsJson = const Value.absent(),
               }) => AppPreferencesCompanion(
                 id: id,
                 monthlyBudget: monthlyBudget,
@@ -3243,6 +3939,16 @@ class $$AppPreferencesTableTableManager
                 onboardingCompleted: onboardingCompleted,
                 allowlistedSendersJson: allowlistedSendersJson,
                 allowlistedPackagesJson: allowlistedPackagesJson,
+                displayName: displayName,
+                email: email,
+                photoUrl: photoUrl,
+                authProvider: authProvider,
+                isAuthenticated: isAuthenticated,
+                storeRawText: storeRawText,
+                passwordHash: passwordHash,
+                pendingOtp: pendingOtp,
+                emailVerified: emailVerified,
+                budgetAlertPrefsJson: budgetAlertPrefsJson,
               ),
           createCompanionCallback:
               ({
@@ -3255,6 +3961,16 @@ class $$AppPreferencesTableTableManager
                 Value<bool> onboardingCompleted = const Value.absent(),
                 required String allowlistedSendersJson,
                 required String allowlistedPackagesJson,
+                Value<String> displayName = const Value.absent(),
+                Value<String> email = const Value.absent(),
+                Value<String?> photoUrl = const Value.absent(),
+                Value<String> authProvider = const Value.absent(),
+                Value<bool> isAuthenticated = const Value.absent(),
+                Value<bool> storeRawText = const Value.absent(),
+                Value<String?> passwordHash = const Value.absent(),
+                Value<String?> pendingOtp = const Value.absent(),
+                Value<bool> emailVerified = const Value.absent(),
+                Value<String> budgetAlertPrefsJson = const Value.absent(),
               }) => AppPreferencesCompanion.insert(
                 id: id,
                 monthlyBudget: monthlyBudget,
@@ -3265,6 +3981,16 @@ class $$AppPreferencesTableTableManager
                 onboardingCompleted: onboardingCompleted,
                 allowlistedSendersJson: allowlistedSendersJson,
                 allowlistedPackagesJson: allowlistedPackagesJson,
+                displayName: displayName,
+                email: email,
+                photoUrl: photoUrl,
+                authProvider: authProvider,
+                isAuthenticated: isAuthenticated,
+                storeRawText: storeRawText,
+                passwordHash: passwordHash,
+                pendingOtp: pendingOtp,
+                emailVerified: emailVerified,
+                budgetAlertPrefsJson: budgetAlertPrefsJson,
               ),
           withReferenceMapper: (p0) => p0
               .map(

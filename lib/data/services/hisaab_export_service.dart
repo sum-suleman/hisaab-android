@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:googleapis/drive/v3.dart' as drive;
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -14,6 +16,7 @@ import '../../domain/models/expense_category.dart';
 import '../../domain/repositories/transaction_repository.dart';
 import '../../presentation/common/hisaab_widgets.dart';
 import '../providers/database_providers.dart';
+import 'google_auth_gateway.dart';
 import 'xlsx_workbook_builder.dart';
 
 class ExportResult {
@@ -53,8 +56,91 @@ class LocalDriveBackupStagingGateway implements GoogleDriveBackupGateway {
   }
 }
 
+class GoogleAuthHttpClient extends http.BaseClient {
+  GoogleAuthHttpClient(this._headers, [http.Client? inner])
+      : _inner = inner ?? http.Client();
+
+  final Map<String, String> _headers;
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    request.headers.addAll(_headers);
+    return _inner.send(request);
+  }
+}
+
+class LiveGoogleDriveBackupGateway implements GoogleDriveBackupGateway {
+  LiveGoogleDriveBackupGateway({
+    required this.authGateway,
+    this.localFallback = const LocalDriveBackupStagingGateway(),
+    this.clientFactory,
+  });
+
+  final HisaabGoogleAuthGateway authGateway;
+  final GoogleDriveBackupGateway localFallback;
+  final http.Client Function(Map<String, String> headers)? clientFactory;
+
+  @override
+  Future<String> backupFile(File file, {required String mimeType}) async {
+    try {
+      final headers = await authGateway.authorizationHeaders(
+        promptIfNecessary: true,
+      );
+      if (headers == null) {
+        final localPath = await localFallback.backupFile(
+          file,
+          mimeType: mimeType,
+        );
+        return 'local:$localPath';
+      }
+      final client = clientFactory?.call(headers) ?? GoogleAuthHttpClient(headers);
+      final api = drive.DriveApi(client);
+      final folderId = await _ensureBackupFolder(api);
+      final media = drive.Media(file.openRead(), await file.length());
+      final created = await api.files.create(
+        drive.File()
+          ..name = p.basename(file.path)
+          ..parents = [folderId],
+        uploadMedia: media,
+      );
+      return created.id ?? 'drive:${p.basename(file.path)}';
+    } catch (_) {
+      final localPath = await localFallback.backupFile(
+        file,
+        mimeType: mimeType,
+      );
+      return 'local-fallback:$localPath';
+    }
+  }
+
+  Future<String> _ensureBackupFolder(drive.DriveApi api) async {
+    try {
+      final existing = await api.files.list(
+        q: "name = 'Hisaab Backups' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+        spaces: 'drive',
+        $fields: 'files(id,name)',
+      );
+      final id = existing.files?.firstOrNull?.id;
+      if (id != null && id.isNotEmpty) return id;
+
+      final folder = await api.files.create(
+        drive.File()
+          ..name = 'Hisaab Backups'
+          ..mimeType = 'application/vnd.google-apps.folder',
+      );
+      if (folder.id != null && folder.id!.isNotEmpty) return folder.id!;
+    } catch (_) {
+      // Fall through to hidden appDataFolder when Drive folder APIs fail.
+    }
+    return 'appDataFolder';
+  }
+}
+
 final googleDriveGatewayProvider = Provider<GoogleDriveBackupGateway>((ref) {
-  return const LocalDriveBackupStagingGateway();
+  return LiveGoogleDriveBackupGateway(
+    authGateway: ref.watch(googleAuthGatewayProvider),
+  );
 });
 
 final exportServiceProvider = Provider<HisaabExportService>((ref) {
@@ -135,13 +221,16 @@ class HisaabExportService {
           file,
           mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         );
+        final uploadedToDrive = !remotePath.startsWith('local');
         return ExportResult(
           format: format,
           filePath: file.path,
           fileName: fileName,
           transactionCount: transactions.length,
           remoteDestination: remotePath,
-          summaryMessage: 'Backup prepared (${transactions.length} rows): $fileName',
+          summaryMessage: uploadedToDrive
+              ? 'Uploaded $fileName to Google Drive (Hisaab Backups)'
+              : 'Saved $fileName locally. Sign in with Google to upload to Drive.',
         );
     }
   }

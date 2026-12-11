@@ -98,6 +98,30 @@ class AppPreferences extends Table {
 
   TextColumn get allowlistedPackagesJson => text()();
 
+  TextColumn get displayName => text().withDefault(const Constant(''))();
+
+  TextColumn get email => text().withDefault(const Constant(''))();
+
+  TextColumn get photoUrl => text().nullable()();
+
+  /// 'none' | 'google' | 'email' | 'guest'
+  TextColumn get authProvider => text().withDefault(const Constant('none'))();
+
+  BoolColumn get isAuthenticated =>
+      boolean().withDefault(const Constant(false))();
+
+  BoolColumn get storeRawText => boolean().withDefault(const Constant(false))();
+
+  TextColumn get passwordHash => text().nullable()();
+
+  TextColumn get pendingOtp => text().nullable()();
+
+  BoolColumn get emailVerified =>
+      boolean().withDefault(const Constant(false))();
+
+  TextColumn get budgetAlertPrefsJson =>
+      text().withDefault(const Constant('{}'))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

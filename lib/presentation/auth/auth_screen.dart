@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/services/auth_controller.dart';
+import '../../data/services/google_auth_gateway.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../common/hisaab_logo.dart';
@@ -12,16 +16,16 @@ enum _Mode { signIn, signUp }
 
 /// Sign In / Sign Up, Email Verification and the Forgot Password flow
 /// (6-digit email OTP + new password). Calls [onAuthenticated] on success.
-class AuthScreen extends StatefulWidget {
+class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key, required this.onAuthenticated});
 
   final VoidCallback onAuthenticated;
 
   @override
-  State<AuthScreen> createState() => _AuthScreenState();
+  ConsumerState<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends State<AuthScreen> {
+class _AuthScreenState extends ConsumerState<AuthScreen> {
   _Stage _stage = _Stage.credentials;
   _Mode _mode = _Mode.signIn;
 
@@ -121,27 +125,40 @@ class _AuthScreenState extends State<AuthScreen> {
     if (emailErr != null || passErr != null) return;
 
     setState(() => _loading = true);
-    // HOOK: Connect to Riverpod provider (authControllerProvider.signIn / signUp)
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
-    setState(() => _loading = false);
-
-    if (_mode == _Mode.signUp) {
-      setState(() => _stage = _Stage.verifyEmail);
-      _startCountdown(42);
-    } else {
-      widget.onAuthenticated();
+    try {
+      if (_mode == _Mode.signUp) {
+        await ref.read(authControllerProvider.notifier).signUpWithEmail(
+              email: email,
+              password: pass,
+            );
+        if (!mounted) return;
+        setState(() => _stage = _Stage.verifyEmail);
+        _startCountdown(42);
+      } else {
+        await ref.read(authControllerProvider.notifier).signInWithEmail(
+              email: email,
+              password: pass,
+            );
+        if (mounted) widget.onAuthenticated();
+      }
+    } catch (error) {
+      if (mounted) _toast(error is HisaabAuthException ? error.message : error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _continueWithGoogle() async {
     FocusScope.of(context).unfocus();
     setState(() => _loading = true);
-    // HOOK: Connect to Riverpod provider (authControllerProvider.signInWithGoogle)
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
-    setState(() => _loading = false);
-    widget.onAuthenticated();
+    try {
+      await ref.read(authControllerProvider.notifier).signInWithGoogle();
+      if (mounted) widget.onAuthenticated();
+    } catch (error) {
+      if (mounted) _toast(error is HisaabAuthException ? error.message : error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   void _forgotPassword() {
@@ -150,7 +167,15 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(() => _emailError = 'Enter your email first, then tap Forgot Password');
       return;
     }
-    // HOOK: Connect to Riverpod provider (authControllerProvider.sendResetOtp)
+    ref.read(authControllerProvider.notifier).sendResetOtp(email).then((_) {
+      if (!mounted) return;
+      _beginResetOtp();
+    }).catchError((Object error) {
+      if (mounted) _toast(error is HisaabAuthException ? error.message : error.toString());
+    });
+  }
+
+  void _beginResetOtp() {
     setState(() {
       _emailError = null;
       _otp = '';
@@ -162,16 +187,26 @@ class _AuthScreenState extends State<AuthScreen> {
     _startCountdown(30);
   }
 
-  void _resendLink() {
-    // HOOK: Connect to Riverpod provider (authControllerProvider.resendVerification)
-    _toast('Verification link sent again.');
-    _startCountdown(42);
+  Future<void> _resendLink() async {
+    try {
+      await ref.read(authControllerProvider.notifier).resendVerification();
+      if (!mounted) return;
+      _toast('Verification link requested.');
+      _startCountdown(42);
+    } catch (error) {
+      if (mounted) _toast(error is HisaabAuthException ? error.message : error.toString());
+    }
   }
 
-  void _resendOtp() {
-    // HOOK: Connect to Riverpod provider (authControllerProvider.sendResetOtp)
-    _toast('A new code is on its way.');
-    _startCountdown(30);
+  Future<void> _resendOtp() async {
+    try {
+      await ref.read(authControllerProvider.notifier).sendResetOtp(_emailCtl.text);
+      if (!mounted) return;
+      _toast('A new code is ready.');
+      _startCountdown(30);
+    } catch (error) {
+      if (mounted) _toast(error is HisaabAuthException ? error.message : error.toString());
+    }
   }
 
   Future<void> _resetPassword() async {
@@ -191,17 +226,24 @@ class _AuthScreenState extends State<AuthScreen> {
     if (otpErr != null || newErr != null || confirmErr != null) return;
 
     setState(() => _loading = true);
-    // HOOK: Connect to Riverpod provider (authControllerProvider.resetPassword)
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
-    _timer?.cancel();
-    setState(() {
-      _loading = false;
-      _stage = _Stage.credentials;
-      _mode = _Mode.signIn;
-      _passCtl.clear();
-    });
-    _toast('Password updated. Please sign in.');
+    try {
+      await ref.read(authControllerProvider.notifier).resetPassword(
+            otp: _otp,
+            newPassword: _newPassCtl.text,
+          );
+      if (!mounted) return;
+      _timer?.cancel();
+      setState(() {
+        _stage = _Stage.credentials;
+        _mode = _Mode.signIn;
+        _passCtl.clear();
+      });
+      _toast('Password updated. Please sign in.');
+    } catch (error) {
+      if (mounted) _toast(error is HisaabAuthException ? error.message : error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   // ---- build ------------------------------------------------------------
@@ -386,6 +428,20 @@ class _AuthScreenState extends State<AuthScreen> {
             loading: _loading,
             onPressed: _submit,
           ),
+          TextButton(
+            onPressed: _loading ? null : () async {
+              setState(() => _loading = true);
+              try {
+                await ref.read(authControllerProvider.notifier).continueAsGuest();
+                if (mounted) widget.onAuthenticated();
+              } catch (error) {
+                if (mounted) _toast(error.toString());
+              } finally {
+                if (mounted) setState(() => _loading = false);
+              }
+            },
+            child: const Text('Continue as Guest'),
+          ),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -469,9 +525,9 @@ class _AuthScreenState extends State<AuthScreen> {
             children: [
               HisaabPrimaryButton(
                 label: 'Open Email App',
-                onPressed: () {
-                  // HOOK: Connect to Riverpod provider (open the default mail app)
-                  _toast('Open your mail app and tap the verification link.');
+                onPressed: () async {
+                  final opened = await ref.read(authControllerProvider.notifier).openMailApp(_emailCtl.text);
+                  if (mounted && !opened) _toast('Open your mail app and tap the verification link.');
                 },
               ),
               const SizedBox(height: 10),
@@ -502,8 +558,12 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   TextButton(
                     onPressed: () {
-                      // HOOK: Connect to Riverpod provider (refresh email-verified state)
-                      widget.onAuthenticated();
+                      // Verification is completed by the user's email provider.
+                      ref.read(authControllerProvider.notifier).markEmailVerified().then((_) {
+                        if (mounted) widget.onAuthenticated();
+                      }).catchError((Object error) {
+                        if (mounted) _toast(error.toString());
+                      });
                     },
                     child: const Text("I've verified my email"),
                   ),
