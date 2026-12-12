@@ -334,15 +334,25 @@ class _CategoryDonutCard extends StatelessWidget {
                         startDegreeOffset: -90,
                         borderData: FlBorderData(show: false),
                         pieTouchData: PieTouchData(enabled: false),
-                        sections: [
-                          for (final category in vm.categories)
-                            PieChartSectionData(
-                              value: category.amount.toDouble(),
-                              color: category.color,
-                              radius: 20,
-                              showTitle: false,
-                            ),
-                        ],
+                        sections: vm.spentThisMonth <= 0
+                            ? [
+                                PieChartSectionData(
+                                  value: 1,
+                                  color: c.chip,
+                                  radius: 20,
+                                  showTitle: false,
+                                ),
+                              ]
+                            : [
+                                for (final category in vm.categories)
+                                  if (category.amount > 0)
+                                    PieChartSectionData(
+                                      value: category.amount.toDouble(),
+                                      color: category.color,
+                                      radius: 20,
+                                      showTitle: false,
+                                    ),
+                              ],
                       ),
                     ),
                     Column(
@@ -441,7 +451,7 @@ class _WeekBarCard extends StatelessWidget {
               BarChartData(
                 alignment: BarChartAlignment.spaceAround,
                 minY: 0,
-                maxY: maxAmount * 1.1,
+                maxY: maxAmount <= 0 ? 1000.0 : maxAmount * 1.1,
                 gridData: FlGridData(show: false),
                 borderData: FlBorderData(show: false),
                 barTouchData: BarTouchData(enabled: false),

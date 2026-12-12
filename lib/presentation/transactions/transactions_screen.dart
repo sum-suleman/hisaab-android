@@ -1,12 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/services/financial_capture_bridge.dart';
 import '../common/hisaab_widgets.dart';
+import '../settings/settings_screen.dart';
 import 'transactions_view_model.dart';
 import 'widgets/add_transaction_sheet.dart';
 import 'widgets/review_transaction_sheet.dart';
+
+enum _LedgerFilter {
+  all,
+  expenses,
+  income,
+  autoCaptured,
+  needsReview,
+  sms,
+  bankApp,
+  manual,
+}
+
+extension on _LedgerFilter {
+  String get label => switch (this) {
+    _LedgerFilter.all => 'All',
+    _LedgerFilter.expenses => 'Expenses',
+    _LedgerFilter.income => 'Income',
+    _LedgerFilter.autoCaptured => 'Auto-Captured',
+    _LedgerFilter.needsReview => 'Needs Review',
+    _LedgerFilter.sms => 'SMS',
+    _LedgerFilter.bankApp => 'Bank App',
+    _LedgerFilter.manual => 'Manual',
+  };
+}
 
 /// Transactions tab: search, filter chips, grouped list, Add expense FAB.
 class TransactionsScreen extends ConsumerStatefulWidget {
@@ -18,6 +46,7 @@ class TransactionsScreen extends ConsumerStatefulWidget {
 
 class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   final TextEditingController _search = TextEditingController();
+  _LedgerFilter _ledgerFilter = _LedgerFilter.all;
 
   @override
   void dispose() {
@@ -37,7 +66,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       onSave: (input) {
         final now = DateTime.now();
         // HOOK: Connect to Riverpod provider (transactionsProvider.notifier.add -> SQLite)
-        ref.read(transactionsProvider.notifier).add(
+        ref
+            .read(transactionsProvider.notifier)
+            .add(
               TransactionItem(
                 id: 'tx-${now.microsecondsSinceEpoch}',
                 shopName: input.shopName,
@@ -59,13 +90,61 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     );
   }
 
+  Future<void> _scanInbox() async {
+    final scan = await ref
+        .read(financialCaptureBridgeProvider)
+        .scanRecentSmsInbox();
+    ref.invalidate(capturePermissionStatusProvider);
+    if (!mounted) return;
+    _toast(
+      'Scanned ${scan.scanned} SMS • Imported ${scan.imported} new transfers',
+    );
+  }
+
+  Future<void> _deleteWithUndo(TransactionItem item) async {
+    await ref.read(transactionsProvider.notifier).delete(item.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${item.shopName} removed'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => ref.read(transactionsProvider.notifier).add(item),
+          ),
+        ),
+      );
+  }
+
+  void _selectFilter(_LedgerFilter option) {
+    setState(() => _ledgerFilter = option);
+    final providerFilter = switch (option) {
+      _LedgerFilter.all ||
+      _LedgerFilter.expenses ||
+      _LedgerFilter.income ||
+      _LedgerFilter.autoCaptured => TransactionFilter.all,
+      _LedgerFilter.needsReview => TransactionFilter.needsReview,
+      _LedgerFilter.sms => TransactionFilter.sms,
+      _LedgerFilter.bankApp => TransactionFilter.bankApp,
+      _LedgerFilter.manual => TransactionFilter.manual,
+    };
+    ref.read(transactionFilterProvider.notifier).select(providerFilter);
+  }
+
   void _openReview(TransactionItem item) {
     showReviewTransactionSheet(
       context,
       transaction: item,
+      onDelete: () {
+        unawaited(ref.read(transactionsProvider.notifier).delete(item.id));
+        _toast('Transaction deleted');
+      },
       onSubmit: (result) {
         // HOOK: Connect to Riverpod provider (update row + persist alias rule)
-        ref.read(transactionsProvider.notifier).applyReview(
+        ref
+            .read(transactionsProvider.notifier)
+            .applyReview(
               id: item.id,
               shopName: result.shopName,
               itemName: result.itemName,
@@ -74,7 +153,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             );
         final raw = item.rawBankString;
         if (result.permanentlyName && raw != null) {
-          ref.read(shopAliasesProvider.notifier).save(
+          ref
+              .read(shopAliasesProvider.notifier)
+              .save(
                 ShopAlias(
                   rawString: raw,
                   shopName: result.shopName,
@@ -118,35 +199,23 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final filtered = ref.watch(filteredTransactionsProvider);
     final filter = ref.watch(transactionFilterProvider);
     final reviewCount = ref.watch(needsReviewCountProvider);
-    final entries = _buildEntries(filtered);
-    final month = DateFormat('MMM y').format(
-      all.isEmpty ? DateTime.now() : all.first.dateTime,
-    );
+    final visibleTransactions = switch (_ledgerFilter) {
+      _LedgerFilter.expenses =>
+        filtered.where((item) => item.amount < 0).toList(),
+      _LedgerFilter.income =>
+        filtered.where((item) => item.amount > 0).toList(),
+      _LedgerFilter.autoCaptured =>
+        filtered
+            .where((item) => item.source != TransactionSource.manual)
+            .toList(),
+      _ => filtered,
+    };
+    final entries = _buildEntries(visibleTransactions);
+    final month = DateFormat('MMM y')
+        .format(all.isEmpty ? DateTime.now() : all.first.dateTime);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: HisaabShadows.glow(c.primary),
-        ),
-        child: FloatingActionButton.extended(
-          heroTag: 'transactions_fab',
-          onPressed: _openAdd,
-          elevation: 0,
-          focusElevation: 0,
-          hoverElevation: 0,
-          highlightElevation: 0,
-          backgroundColor: c.primary,
-          foregroundColor: c.onPrimary,
-          shape: const StadiumBorder(),
-          icon: const Icon(Icons.add_rounded),
-          label: Text(
-            'Add expense',
-            style: s.labelL.copyWith(color: c.onPrimary),
-          ),
-        ),
-      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -154,10 +223,18 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: Row(
               children: [
-                Expanded(child: Text('Transactions', style: s.headline)),
+                Expanded(child: Text('Your ledger', style: s.headline)),
+                IconButton(
+                  tooltip: 'Sync SMS & Notifications',
+                  onPressed: _scanInbox,
+                  icon: Icon(Icons.sync_rounded, color: c.primary),
+                ),
+                const SizedBox(width: 4),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: c.chip,
                     borderRadius: BorderRadius.circular(HisaabRadius.chip),
@@ -180,9 +257,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ref.read(transactionQueryProvider.notifier).setQuery(value);
                 setState(() {});
               },
-              decoration: InputDecoration(
-                hintText: 'Search shop, item or amount',
-                hintStyle: s.bodyL.copyWith(color: c.textMuted),
+              decoration: HisaabInput.decoration(
+                context,
+                hint: 'Search merchant, note or amount',
                 prefixIcon: Icon(Icons.search_rounded, color: c.textMuted),
                 suffixIcon: _search.text.isEmpty
                     ? null
@@ -196,53 +273,55 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                           setState(() {});
                         },
                       ),
-                filled: true,
-                fillColor: c.chip,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide(color: c.primary, width: 1.5),
-                ),
               ),
             ),
           ),
           const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                children: [
-                  for (final option in TransactionFilter.values) ...[
-                    _FilterChip(
-                      label: option == TransactionFilter.needsReview
-                          ? 'Needs Review ($reviewCount)'
-                          : option.label,
-                      selected: option == filter,
-                      onTap: () => ref
-                          .read(transactionFilterProvider.notifier)
-                          .select(option),
-                    ),
-                    if (option != TransactionFilter.values.last)
-                      const SizedBox(width: 6),
-                  ],
-                ],
-              ),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              scrollDirection: Axis.horizontal,
+              itemCount: _LedgerFilter.values.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final option = _LedgerFilter.values[index];
+                final selected = switch (option) {
+                  _LedgerFilter.all =>
+                    _ledgerFilter == option && filter == TransactionFilter.all,
+                  _LedgerFilter.expenses ||
+                  _LedgerFilter.income ||
+                  _LedgerFilter.autoCaptured => _ledgerFilter == option,
+                  _LedgerFilter.needsReview =>
+                    _ledgerFilter == option &&
+                        filter == TransactionFilter.needsReview,
+                  _LedgerFilter.sms =>
+                    _ledgerFilter == option && filter == TransactionFilter.sms,
+                  _LedgerFilter.bankApp =>
+                    _ledgerFilter == option &&
+                        filter == TransactionFilter.bankApp,
+                  _LedgerFilter.manual =>
+                    _ledgerFilter == option &&
+                        filter == TransactionFilter.manual,
+                };
+                return _FilterChip(
+                  label: option == _LedgerFilter.needsReview
+                      ? 'Review $reviewCount'
+                      : option.label,
+                  selected: selected,
+                  onTap: () => _selectFilter(option),
+                );
+              },
             ),
           ),
           const SizedBox(height: 8),
           Expanded(
             child: entries.isEmpty
-                ? const _EmptyState()
+                ? _EmptyState(
+                    onScan: _scanInbox,
+                    onAdd: _openAdd,
+                    filtered: all.isNotEmpty,
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
                     itemCount: entries.length,
@@ -252,9 +331,30 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       if (item != null) {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: TransactionListItem(
-                            item: item,
-                            onTap: () => _openReview(item),
+                          child: Dismissible(
+                            key: ValueKey<String>(item.id),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 22),
+                              margin: const EdgeInsets.only(bottom: 10),
+                              decoration: BoxDecoration(
+                                color: c.expenseBg,
+                                borderRadius: BorderRadius.circular(
+                                  HisaabRadius.item,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.delete_outline_rounded,
+                                color: c.expense,
+                              ),
+                            ),
+                            onDismissed: (_) =>
+                                unawaited(_deleteWithUndo(item)),
+                            child: TransactionListItem(
+                              item: item,
+                              onTap: () => _openReview(item),
+                            ),
                           ),
                         );
                       }
@@ -270,7 +370,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                             ),
                             Text(
                               Pkr.signed(entry.net!),
-                              style: s.caption.copyWith(color: c.textMuted),
+                              style: Pkr.amountStyle(
+                                context,
+                                base: s.caption,
+                                color: c.textMuted,
+                              ),
                             ),
                           ],
                         ),
@@ -313,22 +417,27 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.hc;
     final s = context.ts;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? c.primaryContainer : c.card,
-          borderRadius: BorderRadius.circular(HisaabRadius.chip),
-          border: Border.all(color: selected ? c.primary : c.border),
-        ),
-        child: Text(
-          label,
-          style: s.labelM.copyWith(
-            fontSize: 12,
-            color: selected ? c.primary : c.textMuted,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? c.primary : c.card,
+            borderRadius: BorderRadius.circular(HisaabRadius.chip),
+            border: Border.all(color: selected ? c.primary : c.border),
+          ),
+          child: Text(
+            label,
+            style: s.labelM.copyWith(
+              fontSize: 12,
+              color: selected ? c.onPrimary : c.textMuted,
+            ),
           ),
         ),
       ),
@@ -337,7 +446,15 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({
+    required this.onScan,
+    required this.onAdd,
+    required this.filtered,
+  });
+
+  final VoidCallback onScan;
+  final VoidCallback onAdd;
+  final bool filtered;
 
   @override
   Widget build(BuildContext context) {
@@ -359,12 +476,35 @@ class _EmptyState extends StatelessWidget {
               child: Icon(Icons.search_off_rounded, color: c.primary, size: 30),
             ),
             const SizedBox(height: 16),
-            Text('No transactions found', style: s.titleM),
+            Text(
+              filtered ? 'No matches yet' : 'Your story starts here',
+              style: s.titleM,
+            ),
             const SizedBox(height: 6),
             Text(
-              'Try a different search or switch the filter back to All.',
+              filtered
+                  ? 'Adjust the search or choose another filter to see more activity.'
+                  : 'Bring your everyday spending into one clear, calm view.',
               textAlign: TextAlign.center,
               style: s.bodyM.copyWith(color: c.textMuted),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: onScan,
+                icon: const Icon(Icons.sync_rounded),
+                label: const Text('Scan SMS inbox'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add transaction'),
+              ),
             ),
           ],
         ),
@@ -385,12 +525,11 @@ class TransactionListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.hc;
     final s = context.ts;
-    final ink = item.needsReview ? c.review : item.category.ink(c);
-    final avatarBackground =
-        item.needsReview ? c.reviewBg : ink.withValues(alpha: 0.16);
-    final initial = item.needsReview || item.shopName.isEmpty
-        ? '?'
-        : item.shopName.substring(0, 1).toUpperCase();
+    final bank = _BankBadge.forItem(item);
+    final ink = item.needsReview ? c.review : bank.color;
+    final avatarBackground = item.needsReview
+        ? c.reviewBg
+        : ink.withValues(alpha: 0.16);
     final amountColor = item.isIncome ? c.income : c.expense;
 
     return HisaabCard(
@@ -401,15 +540,41 @@ class TransactionListItem extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: avatarBackground,
-              shape: BoxShape.circle,
-            ),
-            child: Text(initial, style: s.labelL.copyWith(color: ink)),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: avatarBackground,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Text(
+                  bank.monogram,
+                  style: s.labelM.copyWith(color: ink),
+                ),
+              ),
+              Positioned(
+                right: -4,
+                bottom: -4,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Icon(
+                    item.category.icon,
+                    size: 11,
+                    color: item.category.ink(c),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -466,7 +631,11 @@ class TransactionListItem extends StatelessWidget {
             children: [
               Text(
                 Pkr.signed(item.amount),
-                style: s.labelL.copyWith(color: amountColor),
+                style: Pkr.amountStyle(
+                  context,
+                  base: s.labelL,
+                  color: amountColor,
+                ),
               ),
               const SizedBox(height: 2),
               Text(
@@ -477,6 +646,49 @@ class TransactionListItem extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BankBadge {
+  const _BankBadge(this.monogram, this.color);
+
+  final String monogram;
+  final Color color;
+
+  factory _BankBadge.forItem(TransactionItem item) {
+    final source = (item.sourceDetail ?? item.shopName).toLowerCase();
+    if (source.contains('meezan')) {
+      return const _BankBadge('M', Color(0xFF168552));
+    }
+    if (source.contains('hbl')) {
+      return const _BankBadge('HBL', Color(0xFF159447));
+    }
+    if (source.contains('sadapay')) {
+      return const _BankBadge('S', Color(0xFF5233A5));
+    }
+    if (source.contains('nayapay')) {
+      return const _BankBadge('N', Color(0xFF2879B9));
+    }
+    if (source.contains('meezan')) {
+      return const _BankBadge('MB', Color(0xFF168552));
+    }
+    if (source.contains('jazzcash')) {
+      return const _BankBadge('J', Color(0xFF9C1834));
+    }
+    if (source.contains('easypaisa')) {
+      return const _BankBadge('E', Color(0xFF49A942));
+    }
+    if (source.contains('raast')) {
+      return const _BankBadge('R', Color(0xFF197B70));
+    }
+    if (item.source == TransactionSource.manual) {
+      return const _BankBadge('Rs', Color(0xFF53645D));
+    }
+    if (item.shopName.isEmpty) return const _BankBadge('?', Color(0xFF53645D));
+    return _BankBadge(
+      item.shopName.substring(0, 1).toUpperCase(),
+      item.category.ink(HisaabColors.light),
     );
   }
 }

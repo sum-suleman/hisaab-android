@@ -59,10 +59,7 @@ class SheetHeader extends StatelessWidget {
               Text(title, style: s.titleL),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
-                Text(
-                  subtitle!,
-                  style: s.caption.copyWith(color: c.textMuted),
-                ),
+                Text(subtitle!, style: s.caption.copyWith(color: c.textMuted)),
               ],
             ],
           ),
@@ -189,7 +186,8 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   }
 
   void _save() {
-    final amount = int.tryParse(_amount.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
+    final amount =
+        int.tryParse(_amount.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
     final shop = _shop.text.trim();
     final amountError = amount > 0 ? null : 'Enter the amount you spent';
     final shopError = shop.isNotEmpty ? null : 'Add a shop name';
@@ -225,7 +223,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
     return InputDecoration(
       prefixText: 'Rs. ',
-      prefixStyle: s.titleL.copyWith(color: c.textMuted),
+      prefixStyle: Pkr.amountStyle(context, base: s.titleL, color: c.textMuted),
       hintText: '0',
       hintStyle: s.amount.copyWith(
         fontSize: 32,
@@ -264,7 +262,10 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
               controller: _amount,
               autofocus: true,
               keyboardType: TextInputType.number,
-              style: s.amount.copyWith(fontSize: 32, height: 1.2),
+              style: Pkr.amountStyle(
+                context,
+                base: s.amount.copyWith(fontSize: 32, height: 1.2),
+              ),
               onChanged: (value) {
                 final digits = value.replaceAll(RegExp(r'\D'), '');
                 if (digits != value) {

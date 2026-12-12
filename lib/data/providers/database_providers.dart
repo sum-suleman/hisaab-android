@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/repositories/transaction_repository.dart';
@@ -16,3 +17,16 @@ final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
   final db = ref.watch(appDatabaseProvider);
   return DriftTransactionRepository(db);
 });
+
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() => ThemeMode.light;
+
+  void setMode(ThemeMode mode) => state = mode;
+
+  void toggleDark(bool dark) =>
+      state = dark ? ThemeMode.dark : ThemeMode.light;
+}
+
+final themeModeProvider =
+    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);

@@ -33,16 +33,6 @@ final launchSettingsProvider = FutureProvider<AppSettings>((ref) async {
   return ref.watch(transactionRepositoryProvider).watchSettings().first;
 });
 
-class ThemeModeNotifier extends Notifier<ThemeMode> {
-  @override
-  ThemeMode build() => ThemeMode.light;
-
-  void setMode(ThemeMode mode) => state = mode;
-}
-
-final themeModeProvider =
-    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
-
 class HisaabApp extends ConsumerWidget {
   const HisaabApp({super.key});
 
@@ -72,8 +62,8 @@ class _ProductionLaunchShell extends ConsumerStatefulWidget {
       _ProductionLaunchShellState();
 }
 
-class _ProductionLaunchShellState
-    extends ConsumerState<_ProductionLaunchShell> with WidgetsBindingObserver {
+class _ProductionLaunchShellState extends ConsumerState<_ProductionLaunchShell>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -89,9 +79,11 @@ class _ProductionLaunchShellState
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(ref.read(financialCaptureBridgeProvider).drainQueuedEvents());
+      final bridge = ref.read(financialCaptureBridgeProvider);
+      unawaited(bridge.scanRecentSmsInbox());
     }
   }
+
   _LaunchStage _stage = _LaunchStage.loading;
   bool _initializedFromDb = false;
   AppSettings _cachedSettings = const AppSettings();
@@ -120,13 +112,17 @@ class _ProductionLaunchShellState
     final updated = _cachedSettings.copyWith(
       onboardingCompleted: true,
       smsCaptureEnabled: enableCapture,
-      notificationCaptureEnabled: enableCapture,
+      notificationCaptureEnabled: false,
     );
     _cachedSettings = updated;
 
     unawaited(repo.updateSettings(updated));
     if (enableCapture) {
-      unawaited(ref.read(financialCaptureBridgeProvider).syncAllowlists(updated));
+      unawaited(() async {
+        final bridge = ref.read(financialCaptureBridgeProvider);
+        await bridge.syncAllowlists(updated);
+        await bridge.scanRecentSmsInbox();
+      }());
     }
     setState(() => _stage = _LaunchStage.auth);
   }
@@ -144,7 +140,9 @@ class _ProductionLaunchShellState
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(launchSettingsProvider);
     final auth = ref.watch(authControllerProvider);
-    if (_initializedFromDb && _stage == _LaunchStage.app && !auth.isAuthenticated) {
+    if (_initializedFromDb &&
+        _stage == _LaunchStage.app &&
+        !auth.isAuthenticated) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() => _stage = _LaunchStage.auth);
       });
@@ -156,30 +154,27 @@ class _ProductionLaunchShellState
 
     final Widget screen = switch (_stage) {
       _LaunchStage.loading => const Scaffold(
-          body: AmbientBackground(
-            child: Center(child: HisaabLogoMark(size: 56, glow: true)),
-          ),
+        body: AmbientBackground(
+          child: Center(child: HisaabLogoMark(size: 56, glow: true)),
         ),
+      ),
       _LaunchStage.onboarding => OnboardingScreen(
-          onFinished: () => setState(() => _stage = _LaunchStage.disclosure),
-        ),
+        onFinished: () => setState(() => _stage = _LaunchStage.disclosure),
+      ),
       _LaunchStage.disclosure => PrivacyDisclosureScreen(
-          onContinue: () => _completeOnboarding(enableCapture: true),
-          onNotNow: () => _completeOnboarding(enableCapture: false),
-        ),
+        onContinue: () => _completeOnboarding(enableCapture: true),
+        onNotNow: () => _completeOnboarding(enableCapture: false),
+      ),
       _LaunchStage.auth => AuthScreen(onAuthenticated: _onAuthenticated),
       _LaunchStage.lock => BiometricLockScreen(
-          onUnlocked: () => setState(() => _stage = _LaunchStage.app),
-        ),
+        onUnlocked: () => setState(() => _stage = _LaunchStage.app),
+      ),
       _LaunchStage.app => const MainScreen(),
     };
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 240),
-      child: KeyedSubtree(
-        key: ValueKey<_LaunchStage>(_stage),
-        child: screen,
-      ),
+      child: KeyedSubtree(key: ValueKey<_LaunchStage>(_stage), child: screen),
     );
   }
 }

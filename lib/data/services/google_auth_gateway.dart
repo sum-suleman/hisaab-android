@@ -50,7 +50,7 @@ class GoogleSignInAuthGateway implements HisaabGoogleAuthGateway {
   GoogleSignInAccount? _account;
 
   Future<void> _ensureInitialized() {
-    return _init ??= _client.initialize();
+    return _init ??= _client.initialize(serverClientId: const String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID', defaultValue: '194215986056-hv5fo6v98iccnsn2qu59hm5ikh5lp8ov.apps.googleusercontent.com'));
   }
 
   @override

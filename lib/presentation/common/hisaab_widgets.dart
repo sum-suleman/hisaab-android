@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/services/hisaab_export_service.dart';
+
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -11,6 +12,18 @@ abstract final class Pkr {
   static final NumberFormat _grouped = NumberFormat('#,##0', 'en_US');
 
   static String format(num value) => 'Rs. ${_grouped.format(value.round())}';
+
+  static TextStyle amountStyle(
+    BuildContext context, {
+    TextStyle? base,
+    Color? color,
+  }) {
+    return (base ?? context.ts.labelL).copyWith(
+      fontFamily: HisaabTextStyles.amountFontFamily,
+      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+      color: color,
+    );
+  }
 
   static String signed(num value) {
     final sign = value < 0 ? '−' : '+';
@@ -113,7 +126,13 @@ class HisaabPrimaryButton extends StatelessWidget {
                       Icon(icon, size: 20),
                       const SizedBox(width: 8),
                     ],
-                    Text(label),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
         ),
@@ -210,9 +229,13 @@ class HisaabPill extends StatelessWidget {
             Icon(icon, size: 14, color: foreground),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: s.labelM.copyWith(fontSize: 12, color: foreground),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: s.labelM.copyWith(fontSize: 12, color: foreground),
+            ),
           ),
         ],
       ),
@@ -269,22 +292,22 @@ enum ExportFormat { csv, excel, googleDrive }
 
 extension ExportFormatX on ExportFormat {
   String get label => switch (this) {
-        ExportFormat.csv => 'Export CSV',
-        ExportFormat.excel => 'Excel (.xlsx)',
-        ExportFormat.googleDrive => 'Save to Google Drive',
-      };
+    ExportFormat.csv => 'Export CSV',
+    ExportFormat.excel => 'Excel (.xlsx)',
+    ExportFormat.googleDrive => 'Save to Google Drive',
+  };
 
   IconData get icon => switch (this) {
-        ExportFormat.csv => Icons.description_rounded,
-        ExportFormat.excel => Icons.grid_on_rounded,
-        ExportFormat.googleDrive => Icons.cloud_upload_rounded,
-      };
+    ExportFormat.csv => Icons.description_rounded,
+    ExportFormat.excel => Icons.grid_on_rounded,
+    ExportFormat.googleDrive => Icons.cloud_upload_rounded,
+  };
 
   String get hint => switch (this) {
-        ExportFormat.csv => 'Plain .csv file you can open anywhere',
-        ExportFormat.excel => 'Formatted .xlsx workbook with category totals',
-        ExportFormat.googleDrive => 'Back up your data to your Google Drive',
-      };
+    ExportFormat.csv => 'Plain .csv file you can open anywhere',
+    ExportFormat.excel => 'Formatted .xlsx workbook with category totals',
+    ExportFormat.googleDrive => 'Back up your data to your Google Drive',
+  };
 }
 
 /// Executes CSV, Excel (.xlsx), or Google Drive backup via [exportServiceProvider].

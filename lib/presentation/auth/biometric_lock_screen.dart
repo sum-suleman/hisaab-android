@@ -84,6 +84,10 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen>
                               decoration: BoxDecoration(
                                 color: c.primaryContainer,
                                 shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: c.primary.withValues(alpha: 0.28),
+                                  width: 2,
+                                ),
                               ),
                               child: Container(
                                 width: 128,

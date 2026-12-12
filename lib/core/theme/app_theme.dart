@@ -12,6 +12,7 @@ class HisaabColors extends ThemeExtension<HisaabColors> {
     required this.text,
     required this.textMuted,
     required this.primary,
+    required this.accent,
     required this.onPrimary,
     required this.primaryContainer,
     required this.income,
@@ -30,6 +31,7 @@ class HisaabColors extends ThemeExtension<HisaabColors> {
   final Color text;
   final Color textMuted;
   final Color primary;
+  final Color accent;
   final Color onPrimary;
   final Color primaryContainer;
   final Color income;
@@ -41,38 +43,40 @@ class HisaabColors extends ThemeExtension<HisaabColors> {
   final Color expenseBg;
 
   static const HisaabColors light = HisaabColors(
-    bg: Color(0xFFF5FAF8),
+    bg: Color(0xFFF6F8F7),
     card: Color(0xFFFFFFFF),
-    chip: Color(0xFFECF4F2),
-    border: Color(0xFFDFEBE8),
-    text: Color(0xFF1F2E2D),
-    textMuted: Color(0xFF6A7F7C),
-    primary: Color(0xFF1F8A7C),
+    chip: Color(0xFFECF2EF),
+    border: Color(0xFFDCE5E1),
+    text: Color(0xFF172522),
+    textMuted: Color(0xFF6A7A75),
+    primary: Color(0xFF0B3B2E),
+    accent: Color(0xFF10B981),
     onPrimary: Color(0xFFFFFFFF),
     primaryContainer: Color(0xFFDCF2ED),
-    income: Color(0xFF3A9D68),
-    expense: Color(0xFFD9625A),
-    warning: Color(0xFFD9922F),
-    critical: Color(0xFFD14A66),
+    income: Color(0xFF10A875),
+    expense: Color(0xFFCE5262),
+    warning: Color(0xFFD99522),
+    critical: Color(0xFFC93D55),
     review: Color(0xFFE5A53D),
     reviewBg: Color(0xFFFCF1DB),
     expenseBg: Color(0xFFFBE8E5),
   );
 
   static const HisaabColors dark = HisaabColors(
-    bg: Color(0xFF0F1B1D),
-    card: Color(0xFF16262A),
-    chip: Color(0xFF1E3236),
-    border: Color(0xFF2A4044),
-    text: Color(0xFFEAF4F2),
-    textMuted: Color(0xFF92ABA8),
-    primary: Color(0xFF4CC2AE),
-    onPrimary: Color(0xFF0B2622),
-    primaryContainer: Color(0xFF1B3B38),
-    income: Color(0xFF5CC08A),
-    expense: Color(0xFFEE8B80),
-    warning: Color(0xFFE8B05A),
-    critical: Color(0xFFEE7C93),
+    bg: Color(0xFF0A100F),
+    card: Color(0xFF121B19),
+    chip: Color(0xFF1B2723),
+    border: Color(0xFF293832),
+    text: Color(0xFFEAF2EE),
+    textMuted: Color(0xFF95A79F),
+    primary: Color(0xFF10B981),
+    accent: Color(0xFF34D399),
+    onPrimary: Color(0xFF06291E),
+    primaryContainer: Color(0xFF17392D),
+    income: Color(0xFF34D399),
+    expense: Color(0xFFFF7180),
+    warning: Color(0xFFF2B84B),
+    critical: Color(0xFFFF7180),
     review: Color(0xFFEBB65C),
     reviewBg: Color(0xFF37311F),
     expenseBg: Color(0xFF3A2527),
@@ -87,6 +91,7 @@ class HisaabColors extends ThemeExtension<HisaabColors> {
     Color? text,
     Color? textMuted,
     Color? primary,
+    Color? accent,
     Color? onPrimary,
     Color? primaryContainer,
     Color? income,
@@ -105,6 +110,7 @@ class HisaabColors extends ThemeExtension<HisaabColors> {
       text: text ?? this.text,
       textMuted: textMuted ?? this.textMuted,
       primary: primary ?? this.primary,
+      accent: accent ?? this.accent,
       onPrimary: onPrimary ?? this.onPrimary,
       primaryContainer: primaryContainer ?? this.primaryContainer,
       income: income ?? this.income,
@@ -128,9 +134,13 @@ class HisaabColors extends ThemeExtension<HisaabColors> {
       text: Color.lerp(text, other.text, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       primary: Color.lerp(primary, other.primary, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
       onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
-      primaryContainer:
-          Color.lerp(primaryContainer, other.primaryContainer, t)!,
+      primaryContainer: Color.lerp(
+        primaryContainer,
+        other.primaryContainer,
+        t,
+      )!,
       income: Color.lerp(income, other.income, t)!,
       expense: Color.lerp(expense, other.expense, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
@@ -164,10 +174,10 @@ abstract final class HisaabChartColors {
 
 /// Corner radii from the Figma file.
 abstract final class HisaabRadius {
-  static const double small = 12;
-  static const double input = 16;
-  static const double item = 20;
-  static const double card = 24;
+  static const double small = 8;
+  static const double input = 12;
+  static const double item = 16;
+  static const double card = 16;
   static const double hero = 24;
   static const double illustration = 32;
   static const double sheet = 32;
@@ -197,11 +207,7 @@ abstract final class HisaabShadows {
         spreadRadius: -2,
         offset: Offset(0, 6),
       ),
-      BoxShadow(
-        color: Color(0x0A0F172A),
-        blurRadius: 2,
-        offset: Offset(0, 1),
-      ),
+      BoxShadow(color: Color(0x0A0F172A), blurRadius: 2, offset: Offset(0, 1)),
     ];
   }
 
@@ -217,19 +223,11 @@ abstract final class HisaabShadows {
   }
 
   static const List<BoxShadow> nav = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x120F172A),
-      blurRadius: 16,
-      offset: Offset(0, -4),
-    ),
+    BoxShadow(color: Color(0x120F172A), blurRadius: 16, offset: Offset(0, -4)),
   ];
 
   static const List<BoxShadow> sheet = <BoxShadow>[
-    BoxShadow(
-      color: Color(0x290F172A),
-      blurRadius: 36,
-      offset: Offset(0, -10),
-    ),
+    BoxShadow(color: Color(0x290F172A), blurRadius: 36, offset: Offset(0, -10)),
   ];
 }
 
@@ -240,6 +238,7 @@ class HisaabTextStyles {
   final HisaabColors colors;
 
   static const String fontFamily = 'PlusJakartaSans';
+  static const String amountFontFamily = 'JetBrainsMono';
   static const List<String> fontFallback = <String>['Inter', 'Roboto'];
 
   TextStyle _style(
@@ -257,8 +256,9 @@ class HisaabTextStyles {
       height: lineHeight / size,
       letterSpacing: size * trackingPercent / 100,
       color: colors.text,
-      fontFeatures:
-          tabular ? const <FontFeature>[FontFeature.tabularFigures()] : null,
+      fontFeatures: tabular
+          ? const <FontFeature>[FontFeature.tabularFigures()]
+          : null,
     );
   }
 
@@ -266,8 +266,7 @@ class HisaabTextStyles {
   TextStyle get amount => _style(40, FontWeight.w700, 52, -3, tabular: true);
 
   /// Headline: 26 / Bold / 34 / -2%.
-  TextStyle get headline =>
-      _style(26, FontWeight.w700, 34, -2, tabular: true);
+  TextStyle get headline => _style(26, FontWeight.w700, 34, -2, tabular: true);
 
   /// Title L: 20 / Bold / 26 / -1.2%.
   TextStyle get titleL => _style(20, FontWeight.w700, 26, -1.2, tabular: true);
@@ -294,24 +293,23 @@ class HisaabTextStyles {
   TextStyle get overline => _style(11, FontWeight.w500, 14, 0);
 
   TextTheme get textTheme => TextTheme(
-        displayLarge: amount,
-        headlineMedium: headline,
-        titleLarge: titleL,
-        titleMedium: titleM,
-        labelLarge: labelL,
-        bodyLarge: bodyL,
-        labelMedium: labelM,
-        bodyMedium: bodyM,
-        bodySmall: caption,
-        labelSmall: overline,
-      );
+    displayLarge: amount,
+    headlineMedium: headline,
+    titleLarge: titleL,
+    titleMedium: titleM,
+    labelLarge: labelL,
+    bodyLarge: bodyL,
+    labelMedium: labelM,
+    bodyMedium: bodyM,
+    bodySmall: caption,
+    labelSmall: overline,
+  );
 }
 
 extension HisaabTextStyleX on TextStyle {
   /// Turns on tabular (monospaced) figures, used for every Rs. amount.
-  TextStyle get tabular => copyWith(
-        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-      );
+  TextStyle get tabular =>
+      copyWith(fontFeatures: const <FontFeature>[FontFeature.tabularFigures()]);
 }
 
 extension HisaabContextX on BuildContext {
@@ -359,8 +357,7 @@ abstract final class HisaabInput {
       filled: true,
       fillColor: c.card,
       isDense: false,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: border(c.border),
       enabledBorder: border(c.border),
       focusedBorder: border(c.primary, 1.5),

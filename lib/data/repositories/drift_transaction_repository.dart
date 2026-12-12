@@ -31,9 +31,7 @@ class DriftTransactionRepository implements TransactionRepository {
   Stream<List<AppTransaction>> watchNeedsReviewTransactions() {
     final query = _db.select(_db.transactions)
       ..where((t) => t.needsReview.equals(true))
-      ..orderBy([
-        (t) => OrderingTerm.desc(t.occurredAt),
-      ]);
+      ..orderBy([(t) => OrderingTerm.desc(t.occurredAt)]);
     return query.watch().map((rows) => rows.map(_mapTransaction).toList());
   }
 
@@ -59,8 +57,7 @@ class DriftTransactionRepository implements TransactionRepository {
 
   @override
   Stream<AppSettings> watchSettings() {
-    final query = _db.select(_db.appPreferences)
-      ..where((p) => p.id.equals(1));
+    final query = _db.select(_db.appPreferences)..where((p) => p.id.equals(1));
     return query.watchSingleOrNull().map((row) {
       if (row == null) return const AppSettings();
       return _mapSettings(row);
@@ -70,18 +67,16 @@ class DriftTransactionRepository implements TransactionRepository {
   @override
   Future<List<AppTransaction>> getAllTransactions() async {
     final query = _db.select(_db.transactions)
-      ..orderBy([
-        (t) => OrderingTerm.desc(t.occurredAt),
-      ]);
+      ..orderBy([(t) => OrderingTerm.desc(t.occurredAt)]);
     final rows = await query.get();
     return rows.map(_mapTransaction).toList();
   }
 
   @override
   Future<void> upsertTransaction(AppTransaction transaction) async {
-    await _db.into(_db.transactions).insertOnConflictUpdate(
-          _toTransactionCompanion(transaction),
-        );
+    await _db
+        .into(_db.transactions)
+        .insertOnConflictUpdate(_toTransactionCompanion(transaction));
   }
 
   @override
@@ -91,11 +86,38 @@ class DriftTransactionRepository implements TransactionRepository {
     return _db.transaction(() async {
       final hash = transaction.rawMessageHash?.trim();
       if (hash != null && hash.isNotEmpty) {
-        final duplicate = await (_db.select(_db.transactions)
-              ..where((t) => t.rawMessageHash.equals(hash))
-              ..limit(1))
-            .getSingleOrNull();
+        final duplicate =
+            await (_db.select(_db.transactions)
+                  ..where((t) => t.rawMessageHash.equals(hash))
+                  ..limit(1))
+                .getSingleOrNull();
         if (duplicate != null) {
+          return false;
+        }
+      }
+
+      // Smart cross-channel deduplication: if both an SMS and a push
+      // notification arrive for the same transfer (same amount & direction
+      // within a 10-minute window), keep the first one and skip the duplicate.
+      if (transaction.source != TransactionSource.manual) {
+        final windowStart = transaction.dateTime.subtract(
+          const Duration(minutes: 10),
+        );
+        final windowEnd = transaction.dateTime.add(const Duration(minutes: 10));
+        final nearby =
+            await (_db.select(_db.transactions)..where(
+                  (t) =>
+                      t.source
+                          .equals(TransactionSource.manual.storageKey)
+                          .not() &
+                      t.occurredAt.isBiggerOrEqualValue(windowStart) &
+                      t.occurredAt.isSmallerOrEqualValue(windowEnd),
+                ))
+                .get();
+        final isNearDuplicate = nearby.any(
+          (row) => (row.amount - transaction.amount).abs() < 0.01,
+        );
+        if (isNearDuplicate) {
           return false;
         }
       }
@@ -104,14 +126,16 @@ class DriftTransactionRepository implements TransactionRepository {
       final rawMerchant = transaction.rawMerchant;
       if (rawMerchant != null && rawMerchant.trim().isNotEmpty) {
         final normalizedKey = MerchantAlias.normalizeKey(rawMerchant);
-        final aliasRow = await (_db.select(_db.merchantAliases)
-              ..where((a) => a.rawMerchant.equals(normalizedKey))
-              ..limit(1))
-            .getSingleOrNull();
+        final aliasRow =
+            await (_db.select(_db.merchantAliases)
+                  ..where((a) => a.rawMerchant.equals(normalizedKey))
+                  ..limit(1))
+                .getSingleOrNull();
 
         if (aliasRow != null) {
           final alias = _mapAlias(aliasRow);
-          final resolvedItem = (resolved.itemName == 'Unlabeled Item' &&
+          final resolvedItem =
+              (resolved.itemName == 'Unlabeled Item' &&
                   alias.defaultItemName != null &&
                   alias.defaultItemName!.trim().isNotEmpty)
               ? alias.defaultItemName!.trim()
@@ -127,9 +151,9 @@ class DriftTransactionRepository implements TransactionRepository {
         }
       }
 
-      await _db.into(_db.transactions).insertOnConflictUpdate(
-            _toTransactionCompanion(resolved),
-          );
+      await _db
+          .into(_db.transactions)
+          .insertOnConflictUpdate(_toTransactionCompanion(resolved));
       return true;
     });
   }
@@ -143,16 +167,18 @@ class DriftTransactionRepository implements TransactionRepository {
     required bool savePermanentAlias,
   }) async {
     await _db.transaction(() async {
-      final existing = await (_db.select(_db.transactions)
-            ..where((t) => t.id.equals(id))
-            ..limit(1))
-          .getSingleOrNull();
+      final existing =
+          await (_db.select(_db.transactions)
+                ..where((t) => t.id.equals(id))
+                ..limit(1))
+              .getSingleOrNull();
       if (existing == null) return;
 
       final now = DateTime.now();
       final cleanShop = shopName.trim();
-      final cleanItem =
-          itemName.trim().isEmpty ? 'Unlabeled Item' : itemName.trim();
+      final cleanItem = itemName.trim().isEmpty
+          ? 'Unlabeled Item'
+          : itemName.trim();
 
       await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
         TransactionsCompanion(
@@ -171,7 +197,9 @@ class DriftTransactionRepository implements TransactionRepository {
           rawMerchant.trim().isNotEmpty) {
         final normalizedKey = MerchantAlias.normalizeKey(rawMerchant);
 
-        await _db.into(_db.merchantAliases).insertOnConflictUpdate(
+        await _db
+            .into(_db.merchantAliases)
+            .insertOnConflictUpdate(
               MerchantAliasesCompanion(
                 rawMerchant: Value(normalizedKey),
                 aliasName: Value(cleanShop),
@@ -183,18 +211,18 @@ class DriftTransactionRepository implements TransactionRepository {
               ),
             );
 
-        final pendingRows = await (_db.select(_db.transactions)
-              ..where((t) => t.needsReview.equals(true)))
-            .get();
+        final pendingRows = await (_db.select(
+          _db.transactions,
+        )..where((t) => t.needsReview.equals(true))).get();
 
         for (final row in pendingRows) {
           if (row.id == id) continue;
           final rowRaw = row.rawMerchant;
           if (rowRaw != null &&
               MerchantAlias.normalizeKey(rowRaw) == normalizedKey) {
-            await (_db.update(_db.transactions)
-                  ..where((t) => t.id.equals(row.id)))
-                .write(
+            await (_db.update(
+              _db.transactions,
+            )..where((t) => t.id.equals(row.id))).write(
               TransactionsCompanion(
                 shopName: Value(cleanShop),
                 category: Value(category.storageKey),
@@ -217,7 +245,9 @@ class DriftTransactionRepository implements TransactionRepository {
   @override
   Future<void> saveMerchantAlias(MerchantAlias alias) async {
     final normalizedKey = MerchantAlias.normalizeKey(alias.rawMerchant);
-    await _db.into(_db.merchantAliases).insertOnConflictUpdate(
+    await _db
+        .into(_db.merchantAliases)
+        .insertOnConflictUpdate(
           MerchantAliasesCompanion(
             rawMerchant: Value(normalizedKey),
             aliasName: Value(alias.aliasName.trim()),
@@ -231,14 +261,16 @@ class DriftTransactionRepository implements TransactionRepository {
   @override
   Future<void> deleteMerchantAlias(String rawMerchant) async {
     final normalizedKey = MerchantAlias.normalizeKey(rawMerchant);
-    await (_db.delete(_db.merchantAliases)
-          ..where((a) => a.rawMerchant.equals(normalizedKey)))
-        .go();
+    await (_db.delete(
+      _db.merchantAliases,
+    )..where((a) => a.rawMerchant.equals(normalizedKey))).go();
   }
 
   @override
   Future<void> saveCategoryBudget(CategoryBudget budget) async {
-    await _db.into(_db.categoryBudgets).insertOnConflictUpdate(
+    await _db
+        .into(_db.categoryBudgets)
+        .insertOnConflictUpdate(
           CategoryBudgetsCompanion(
             category: Value(budget.category.storageKey),
             monthlyLimit: Value(budget.monthlyLimit),
@@ -250,15 +282,18 @@ class DriftTransactionRepository implements TransactionRepository {
 
   @override
   Future<void> updateSettings(AppSettings settings) async {
-    await _db.into(_db.appPreferences).insertOnConflictUpdate(
+    await _db
+        .into(_db.appPreferences)
+        .insertOnConflictUpdate(
           AppPreferencesCompanion(
             id: const Value(1),
             monthlyBudget: Value(settings.monthlyBudget),
             fixedBills: Value(settings.fixedBills),
             biometricLockEnabled: Value(settings.biometricLockEnabled),
             smsCaptureEnabled: Value(settings.smsCaptureEnabled),
-            notificationCaptureEnabled:
-                Value(settings.notificationCaptureEnabled),
+            notificationCaptureEnabled: Value(
+              settings.notificationCaptureEnabled,
+            ),
             onboardingCompleted: Value(settings.onboardingCompleted),
             allowlistedSendersJson: Value(settings.encodeSendersJson()),
             allowlistedPackagesJson: Value(settings.encodePackagesJson()),
@@ -279,10 +314,11 @@ class DriftTransactionRepository implements TransactionRepository {
   @override
   Future<void> seedInitialDataIfEmpty() async {
     await _db.transaction(() async {
-      final existingPrefs = await (_db.select(_db.appPreferences)
-            ..where((p) => p.id.equals(1))
-            ..limit(1))
-          .getSingleOrNull();
+      final existingPrefs =
+          await (_db.select(_db.appPreferences)
+                ..where((p) => p.id.equals(1))
+                ..limit(1))
+              .getSingleOrNull();
 
       if (existingPrefs != null) return;
 
@@ -523,9 +559,11 @@ class DriftTransactionRepository implements TransactionRepository {
         row.allowlistedSendersJson,
         AppSettings.defaultAllowlistedSenders,
       ),
-      allowlistedPackages: AppSettings.decodeStringList(
-        row.allowlistedPackagesJson,
-        AppSettings.defaultAllowlistedPackages,
+      allowlistedPackages: AppSettings.normalizeAllowlistedPackages(
+        AppSettings.decodeStringList(
+          row.allowlistedPackagesJson,
+          AppSettings.defaultAllowlistedPackages,
+        ),
       ),
       displayName: row.displayName,
       email: row.email,

@@ -54,7 +54,7 @@ class PakistaniBankParser {
   const PakistaniBankParser();
 
   static final RegExp _otpOrNoiseRegex = RegExp(
-    r'\b(otp|one[\s-]?time[\s-]?password|verification\s+code|passcode|pin\s+code|do\s+not\s+share)\b',
+    r'\b(otp|one[\s-]?time[\s-]?password|verification\s+code|passcode|pin(?:\s+code)?|do\s+not\s+share)\b',
     caseSensitive: false,
   );
 
@@ -69,17 +69,22 @@ class PakistaniBankParser {
   );
 
   static final RegExp _amountRegex = RegExp(
-    r'(?:rs\.?|pkr)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)',
+    r'(?:rs\.?|pkr\.?)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)(?:/-)?',
+    caseSensitive: false,
+  );
+
+  static final RegExp _suffixAmountRegex = RegExp(
+    r'([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(?:rs\.?|pkr\.?)\b',
     caseSensitive: false,
   );
 
   static final RegExp _creditRegex = RegExp(
-    r'\b(credited|received|deposited|ibft\s*cr|raast\s*cr|salary|refund(?:ed)?|cashback|added\s+to\s+your)\b',
+    r'\b(credited|money\s+received|you\s+received|received|sent\s+you|deposited|ibft\s*(?:cr|from)|raast\s*(?:cr|payment\s+received)|salary|refund(?:ed)?|cashback|added(?:\s+to\s+your)?|funds\s+received|incoming\s+transfer)\b',
     caseSensitive: false,
   );
 
   static final RegExp _debitRegex = RegExp(
-    r'\b(debited|spent|paid|sent|purchased|purchase|pos|withdrawn|atm|transfer(?:red)?\s+to|bill\s+payment|ibft\s*dr|raast\s*dr)\b',
+    r'\b(debited|money\s+sent|spent|paid|payment\s+of|sent|purchased|online\s+purchase|purchase|card\s+payment|pos|withdrawn|atm|transfer(?:red)?\s+(?:to|of)|ibft\s*(?:dr|to)|raast\s*(?:dr|transfer\s+to)|bill\s+payment|deducted)\b',
     caseSensitive: false,
   );
 
@@ -327,29 +332,62 @@ class PakistaniBankParser {
 
   /// Validates allowlist membership for [alert] against [settings].
   static String normalizeSender(String raw) {
-    final c = raw.trim().toLowerCase().replaceAll(RegExp(r"[\s\-]"), "");
-    if (c.startsWith("+92") && c.length == 13) return "0${c.substring(3)}";
-    if (c.startsWith("92") && c.length == 12) return "0${c.substring(2)}";
+    final c = raw.trim().toLowerCase().replaceAll(RegExp(r'[\s\-_]'), '');
+    if (c.startsWith('+92') && c.length == 13) return '0${c.substring(3)}';
+    if (c.startsWith('92') && c.length == 12) return '0${c.substring(2)}';
     return c;
   }
 
+  static final RegExp _hasLettersRegex = RegExp(r'[a-zA-Z]');
+
   bool isAllowlisted(RawFinancialAlert alert, AppSettings settings) {
     if (alert.source == TransactionSource.sms) {
-      final sender = normalizeSender(alert.sender ?? "");
+      final sender = normalizeSender(alert.sender ?? '');
       if (sender.isEmpty) return false;
-      return settings.allowlistedSenders.any(
-        (allowed) => normalizeSender(allowed) == sender,
-      );
+      return settings.allowlistedSenders.any((allowed) {
+        final entry = normalizeSender(allowed);
+        if (entry.isEmpty) return false;
+        if (entry == sender) return true;
+        if (_hasLettersRegex.hasMatch(entry) &&
+            entry.length >= 3 &&
+            (sender.contains(entry) || entry.contains(sender))) {
+          return true;
+        }
+        return false;
+      });
     }
     if (alert.source == TransactionSource.notification) {
       final pkg = alert.packageName?.trim().toLowerCase() ?? '';
       if (pkg.isEmpty) return false;
-      return settings.allowlistedPackages.any(
-        (allowed) => allowed.trim().toLowerCase() == pkg,
-      );
+      return settings.allowlistedPackages.any((allowedPackage) {
+        final allowed = allowedPackage.trim().toLowerCase();
+        if (allowed.isEmpty) return false;
+        if (pkg == allowed || pkg.contains(allowed) || allowed.contains(pkg)) {
+          return true;
+        }
+        return _knownPackageHints.any(
+          (hint) => pkg.contains(hint) && allowed.contains(hint),
+        );
+      });
     }
     return false;
   }
+
+  static const List<String> _knownPackageHints = <String>[
+    'sadapay',
+    'nayapay',
+    'meezan',
+    'jazzcash',
+    'easypaisa',
+    'hbl',
+    'ubl',
+    'alfalah',
+    'mcb',
+    'zindigi',
+    'faysal',
+    'askari',
+    'abl',
+  ];
 
   /// Attempts to parse [alert] into a normalized [AppTransaction].
   /// Returns `null` when the alert is non-allowlisted, an OTP/declined notice,
@@ -369,10 +407,16 @@ class PakistaniBankParser {
     if (combinedText.isEmpty) return null;
     if (_otpOrNoiseRegex.hasMatch(combinedText)) return null;
     if (_failedOrDeclinedRegex.hasMatch(combinedText)) return null;
+    if (!_creditRegex.hasMatch(combinedText) &&
+        !_debitRegex.hasMatch(combinedText)) {
+      return null;
+    }
 
     // Strip available/remaining balance phrases before extracting transaction amount.
     final withoutBalance = combinedText.replaceAll(_balanceClauseRegex, ' ');
-    final amountMatch = _amountRegex.firstMatch(withoutBalance);
+    final amountMatch =
+        _amountRegex.firstMatch(withoutBalance) ??
+        _suffixAmountRegex.firstMatch(withoutBalance);
     if (amountMatch == null) return null;
 
     final rawNumber = amountMatch.group(1)!.replaceAll(',', '');
@@ -414,14 +458,15 @@ class PakistaniBankParser {
   /// Deterministic FNV-1a 64-bit hex digest over normalized alert source,
   /// channel identity, normalized text, and a 5-minute timestamp bucket.
   String computeMessageHash(RawFinancialAlert alert) {
-    final channel = (alert.source == TransactionSource.sms
+    final channel =
+        (alert.source == TransactionSource.sms
             ? alert.sender
             : alert.packageName) ??
         '';
-    final normalizedBody = alert.body
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'\s+'), ' ');
+    final normalizedBody = alert.body.trim().toLowerCase().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
     final fiveMinBucket =
         alert.receivedAt.toUtc().millisecondsSinceEpoch ~/ (5 * 60 * 1000);
     final payload =
@@ -442,30 +487,40 @@ class PakistaniBankParser {
     if (creditMatch == null) return false;
     final debitMatch = _debitRegex.firstMatch(text);
     if (debitMatch == null) return true;
-    return creditMatch.start < debitMatch.start;
+    return creditMatch.start <= debitMatch.start;
   }
 
   String _resolveSourceDetail(RawFinancialAlert alert) {
-    final key = ((alert.source == TransactionSource.sms
-                ? alert.sender
-                : alert.packageName) ??
-            '')
-        .trim()
-        .toLowerCase();
+    final key =
+        ((alert.source == TransactionSource.sms
+                    ? alert.sender
+                    : alert.packageName) ??
+                '')
+            .trim()
+            .toLowerCase();
 
-    return switch (key) {
-      'com.sadapay.app' || 'sadapay' => 'SadaPay',
-      'com.nayapay.app' || 'nayapay' => 'NayaPay',
-      'com.techlogix.mobilinkcustomer' || 'jazzcash' => 'JazzCash',
-      'pk.com.telenor.phoenix' || '3737' || 'easypaisa' => 'Easypaisa',
-      '8558' || 'meezan' => 'Meezan',
-      '8287' || 'hbl' => 'HBL',
-      '8116' || 'ubl' => 'UBL',
-      '8069' || 'mcb' => 'MCB',
-      '9987' || 'alfalah' => 'Alfalah',
-      '9004' || 'abl' || 'allied' => 'Allied',
-      _ => (alert.sender ?? alert.packageName ?? 'Bank').trim(),
-    };
+    if (key.contains('sadapay')) return 'SadaPay';
+    if (key.contains('nayapay')) return 'NayaPay';
+    if (key.contains('raqami') || key == '80040') return 'Raqami';
+    if (key.contains('mashreq') || key == '8025') return 'Mashreq';
+    if (key.contains('jazzcash') || key.contains('mobilinkcustomer')) {
+      return 'JazzCash';
+    }
+    if (key.contains('easypaisa') || key.contains('phoenix') || key == '3737') {
+      return 'EasyPaisa';
+    }
+    if (key == '8558') return 'JazzCash';
+    if (key.contains('meezan') || key == '8079') return 'Meezan Bank';
+    if (key.contains('hbl') || key == '4250' || key == '8425') return 'HBL';
+    if (key.contains('ubl') || key == '8257') return 'UBL';
+    if (key.contains('alfalah') || key == '8287') return 'Alfalah';
+    if (key.contains('mcb') || key == '6222' || key == '8222') return 'MCB';
+    if (key.contains('zindigi')) return 'Zindigi';
+    if (key.contains('faysal') || key == '8756' || key == '9181') return 'Faysal Bank';
+    if (key.contains('askari') || key == '8870' || key == '9779') return 'Askari Bank';
+    if (key.contains('abl') || key.contains('allied') || key == '9080') return 'Allied Bank';
+    if (key.contains('bankislami')) return 'BankIslami';
+    return (alert.sender ?? alert.packageName ?? 'Bank').trim();
   }
 
   String? _extractRawMerchant(RawFinancialAlert alert) {
@@ -489,22 +544,38 @@ class PakistaniBankParser {
       return _cleanCapturedFragment(atMatch.group(1)!);
     }
 
-    // 3. "paid to / sent to / transferred to <MERCHANT>"
+    // 3. "to <counterparty>" descriptors used by bank transfers and Raast.
     final toMatch = RegExp(
-      r'\b(?:paid\s+to|sent\s+to|transfer(?:red)?\s+to)\s+([A-Za-z0-9][A-Za-z0-9\s\-\.&\x27\/]{1,40}?)(?=\s+(?:on|dated|via|ref|trx|tid|avail|bal|from|a\/c|account)\b|[.,;\n]|$)',
+      r'\b(?:paid\s+to|sent\s+to|transfer(?:red)?\s+to|payment\s+to|to)\s+([A-Za-z0-9][A-Za-z0-9\s\-\.&\x27\/]{1,40}?)(?=\s+(?:on|dated|via|ref|trx|tid|avail|bal|from|a\/c|account|rs\.?|pkr\.?|for|amount)\b|[.,;\n]|$)',
       caseSensitive: false,
     ).firstMatch(body);
     if (toMatch != null) {
       return _cleanCapturedFragment(toMatch.group(1)!);
     }
 
-    // 4. "received from <SENDER>"
+    // 4. "from <SENDER>" descriptors used by Raast and IBFT credits.
     final fromMatch = RegExp(
-      r'\breceived\s+from\s+([A-Za-z0-9][A-Za-z0-9\s\-\.&\x27\/]{1,40}?)(?=\s+(?:on|dated|via|ref|trx|tid|avail|bal|to|in)\b|[.,;\n]|$)',
+      r'\b(?:received\s+from|from)\s+([A-Za-z0-9][A-Za-z0-9\s\-\.&\x27\/]{1,40}?)(?=\s+(?:on|dated|via|ref|trx|tid|avail|bal|to|in|rs\.?|pkr\.?|for|amount)\b|[.,;\n]|$)',
       caseSensitive: false,
     ).firstMatch(body);
     if (fromMatch != null) {
       return _cleanCapturedFragment(fromMatch.group(1)!);
+    }
+
+    // 4b. "<SENDER> sent you ..." pattern (e.g. SadaPay "SULEMAN SHAHZAD sent you PKR 170")
+    final sentYouMatch = RegExp(
+      r'(?:^|[.!?\n]\s*)([A-Za-z][A-Za-z0-9\s\-\.&\x27]{1,40}?)\s+sent\s+you\b',
+      caseSensitive: false,
+    ).firstMatch(body);
+    if (sentYouMatch != null) {
+      final candidate = _cleanCapturedFragment(sentYouMatch.group(1)!);
+      if (candidate.isNotEmpty &&
+          !RegExp(
+            r'^(?:you|someone|a\s+user)$',
+            caseSensitive: false,
+          ).hasMatch(candidate)) {
+        return candidate;
+      }
     }
 
     // 5. Fallback to informative notification title when distinct from wallet name
@@ -539,7 +610,8 @@ class PakistaniBankParser {
     ExpenseCategory category,
     bool needsReview,
     double confidenceScore,
-  }) _classifyMerchant({
+  })
+  _classifyMerchant({
     required String? rawMerchant,
     required String fullText,
     required bool isCredit,
@@ -576,7 +648,8 @@ class PakistaniBankParser {
         shopName: merchantText.isEmpty ? 'Incoming Transfer' : merchantText,
         itemName: 'Incoming Funds',
         category: ExpenseCategory.income,
-        needsReview: merchantText.isEmpty || _crypticPosRegex.hasMatch(merchantText),
+        needsReview:
+            merchantText.isEmpty || _crypticPosRegex.hasMatch(merchantText),
         confidenceScore: merchantText.isEmpty ? 0.50 : 0.85,
       );
     }

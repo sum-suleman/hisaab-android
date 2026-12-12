@@ -48,7 +48,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       const _SlideData(
         title: 'Automatic capture',
         body:
-            'Hisaab reads your Pakistani bank SMS and banking app notifications right on your phone and logs every transaction for you.',
+            'Hisaab reads your Pakistani bank SMS alerts right on your phone and logs every transaction for you.',
         illustration: _CaptureIllustration(),
       ),
       const _SlideData(
@@ -181,7 +181,18 @@ class _IllustrationFrame extends StatelessWidget {
       borderRadius: BorderRadius.circular(HisaabRadius.illustration),
       child: Container(
         width: double.infinity,
-        color: c.primaryContainer,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              c.primaryContainer,
+              c.card,
+            ],
+          ),
+          borderRadius: BorderRadius.circular(HisaabRadius.illustration),
+          border: Border.all(color: c.primary.withValues(alpha: 0.2)),
+        ),
         child: Stack(
           children: [
             Positioned(
@@ -370,8 +381,8 @@ class _CaptureIllustration extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         const _NotificationCard(
-          icon: Icons.notifications_rounded,
-          title: 'SadaPay · Notification',
+          icon: Icons.sms_rounded,
+          title: 'SadaPay · SMS',
           body: 'You paid Rs. 6,450 to Al-Fatah',
         ),
         Icon(Icons.keyboard_arrow_down_rounded, color: c.primary, size: 28),
@@ -381,7 +392,7 @@ class _CaptureIllustration extends StatelessWidget {
           avatarInk: HisaabColors.light.primary,
           shop: 'Al-Fatah',
           item: 'Item: Monthly Groceries',
-          source: 'Bank App · SadaPay',
+          source: 'SMS · SadaPay',
           amount: -6450,
         ),
       ],
@@ -566,8 +577,8 @@ class _SafeSpendIllustration extends StatelessWidget {
   }
 }
 
-/// Google Play compliant "Prominent Disclosure" shown before any SMS or
-/// notification access is requested.
+/// Google Play compliant "Prominent Disclosure" shown before any SMS access
+/// is requested.
 class PrivacyDisclosureScreen extends StatelessWidget {
   const PrivacyDisclosureScreen({
     super.key,
@@ -610,6 +621,13 @@ class PrivacyDisclosureScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 16),
+                      HisaabPill(
+                        label: '100% On-Device Processing',
+                        background: c.primaryContainer,
+                        foreground: c.primary,
+                        icon: Icons.verified_user_rounded,
+                      ),
+                      const SizedBox(height: 12),
                       Text(
                         'Your privacy comes first',
                         textAlign: TextAlign.center,
@@ -624,6 +642,7 @@ class PrivacyDisclosureScreen extends StatelessWidget {
                       const SizedBox(height: 20),
                       HisaabCard(
                         padding: const EdgeInsets.all(18),
+                        borderColor: c.primary.withValues(alpha: 0.35),
                         child: Column(
                           children: [
                             _DisclosureRow(
@@ -632,17 +651,7 @@ class PrivacyDisclosureScreen extends StatelessWidget {
                               ink: c.primary,
                               title: 'Reads ONLY SMS from sender IDs you choose',
                               body:
-                                  'Such as 8558, MeezanBank, HBL, UBL. Processed on this device.',
-                            ),
-                            const SizedBox(height: 16),
-                            _DisclosureRow(
-                              icon: Icons.notifications_rounded,
-                              tint: c.primaryContainer,
-                              ink: c.primary,
-                              title:
-                                  'Reads ONLY approved banking app notifications',
-                              body:
-                                  'SadaPay, NayaPay, JazzCash, EasyPaisa, once you allow each one.',
+                                  'Such as 8558, MeezanBank, HBL, SadaPay, NayaPay. Processed on this device.',
                             ),
                             const SizedBox(height: 16),
                             _DisclosureRow(
@@ -667,7 +676,7 @@ class PrivacyDisclosureScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'You can change allowed banks and apps anytime in Settings → Strict Allowlist.',
+                        'You can change allowed bank SMS senders anytime in Settings.',
                         textAlign: TextAlign.center,
                         style: s.caption.copyWith(color: c.textMuted),
                       ),

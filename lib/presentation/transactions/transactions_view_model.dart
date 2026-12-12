@@ -255,6 +255,10 @@ class TransactionsNotifier extends Notifier<List<TransactionItem>> {
     );
   }
 
+  Future<void> delete(String id) {
+    return ref.read(transactionRepositoryProvider).deleteTransaction(id);
+  }
+
   /// Applies a review in SQLite. With [permanentlyName] every other
   /// low-confidence row sharing the same raw merchant is updated atomically.
   void applyReview({

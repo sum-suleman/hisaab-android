@@ -89,11 +89,10 @@ To pass Google Play review and meet modern Android standards:
    * Targets **Android 16 (API level 36)** and minimum SDK **Android 8.0 (API 26)**.
    * Built as a signed **Android App Bundle (`.aab`)** with Play App Signing, R8 code shrinking/obfuscation, and **16 KB ELF page-size alignment**.
 2. **Strict User-Controlled Allowlists (Privacy by Design):**
-   * Hisaab never reads general SMS inboxes or non-financial notifications. Users explicitly select which **bank SMS sender IDs/numbers** and which **installed banking/wallet app packages** are enabled. All other broadcasts/notifications are discarded immediately in memory.
-   * Raw SMS/notification strings (`raw_text`) remain strictly on-device and can be disabled entirely in Settings.
+   * Hisaab never reads general personal conversations. Users explicitly select which **bank SMS sender IDs/numbers** are enabled on the allowlist. All other SMS messages are discarded immediately in memory.
+   * Raw SMS strings (`raw_text`) remain strictly on-device and can be disabled entirely in Settings.
 3. **Prominent Disclosure & Restricted Permissions Policy:**
-   * Displays an unmistakable, non-dismissible **Prominent Disclosure screen** explaining what data is accessed and why *before* launching Android's `NotificationListenerService` settings or runtime permission dialogs.
-   * Supports dual build flavors: a **Play Store flavor** (compliant with Play's restricted SMS/Notification core-functionality declarations) and a **Full Direct APK flavor** with unrestricted dual SMS + Notification listeners.
+   * Displays an unmistakable, non-dismissible **Prominent Disclosure screen** explaining what SMS data is accessed and why *before* launching Android's runtime SMS permission dialogs.
 4. **Mandatory Account & Data Deletion:**
    * Provides an in-app **Settings -> Account -> Delete Account & All Data** flow (requiring fresh re-authentication) that permanently purges local SQLite rows, cloud database records, profile avatars, and auth credentials.
    * Paired with a public **Web Account Deletion Request page** linked in the Play Console **Data Safety** form.
@@ -103,10 +102,10 @@ To pass Google Play review and meet modern Android standards:
 ## Tech Stack & Implemented Architecture
 
 - **Stack:** Flutter/Dart (`^3.13.7`), Riverpod (`^3.5.0`), Drift SQLite (`^2.35.4`), `local_auth` (`^3.0.2`), `fl_chart` (`^1.3.2`)
-- **Android Native:** Kotlin `HisaabSmsReceiver`, `HisaabNotificationListener`, `CaptureAllowlistStore` & `MainActivity` channels
+- **Android Native:** Kotlin `HisaabSmsReceiver`, `CaptureAllowlistStore` & `MainActivity` channels
 - **Domain (`lib/domain/`):** Pure-Dart models, `TransactionRepository` & `PakistaniBankParser` (FNV-1a dedup)
 - **Data (`lib/data/`):** `AppDatabase`, `DriftTransactionRepository`, `AppLockController`, `FinancialCaptureBridge`, CSV/XLSX/Drive `HisaabExportService`
-- **UI (`lib/presentation/`):** Onboarding, Privacy Disclosure, Auth/BiometricLock, Safe-to-Spend Dashboard, Transactions, Budgets & Settings
+- **UI (`lib/presentation/`):** Onboarding, Privacy Disclosure, Auth/BiometricLock, Safe-to-Spend Dashboard, Transactions, Analytics, Budgets & Settings
 - **SQLite:** Drift schema v2 stores transactions, merchant aliases, category budgets, authentication profile, raw-text preference, and budget-alert preference JSON. Google Drive backup/export is implemented; a separate always-on cloud database sync is not part of this local-first release.
 
 ---

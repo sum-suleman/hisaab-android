@@ -30,6 +30,7 @@ Future<void> showReviewTransactionSheet(
   BuildContext context, {
   required TransactionItem transaction,
   required ValueChanged<ReviewResult> onSubmit,
+  VoidCallback? onDelete,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -38,6 +39,7 @@ Future<void> showReviewTransactionSheet(
     builder: (sheetContext) => ReviewTransactionSheet(
       transaction: transaction,
       onSubmit: onSubmit,
+      onDelete: onDelete,
     ),
   );
 }
@@ -47,10 +49,12 @@ class ReviewTransactionSheet extends StatefulWidget {
     super.key,
     required this.transaction,
     required this.onSubmit,
+    this.onDelete,
   });
 
   final TransactionItem transaction;
   final ValueChanged<ReviewResult> onSubmit;
+  final VoidCallback? onDelete;
 
   @override
   State<ReviewTransactionSheet> createState() => _ReviewTransactionSheetState();
@@ -108,8 +112,8 @@ class _ReviewTransactionSheetState extends State<ReviewTransactionSheet> {
     final c = context.hc;
     final s = context.ts;
     final raw = _tx.rawBankString;
-    final detail =
-        '${_tx.sourceLabel} · ${Pkr.signed(_tx.amount)} · ${transactionDayLabel(_tx.dateTime)}, ${DateFormat('h:mm a').format(_tx.dateTime)}';
+    final timestamp =
+        '${transactionDayLabel(_tx.dateTime)}, ${DateFormat('h:mm a').format(_tx.dateTime)}';
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -156,9 +160,22 @@ class _ReviewTransactionSheetState extends State<ReviewTransactionSheet> {
                     const SizedBox(height: 6),
                     Text(raw, style: s.titleL),
                     const SizedBox(height: 4),
-                    Text(
-                      detail,
-                      style: s.caption.copyWith(color: c.textMuted),
+                    Text.rich(
+                      TextSpan(
+                        style: s.caption.copyWith(color: c.textMuted),
+                        children: [
+                          TextSpan(text: '${_tx.sourceLabel} · '),
+                          TextSpan(
+                            text: Pkr.signed(_tx.amount),
+                            style: Pkr.amountStyle(
+                              context,
+                              base: s.caption,
+                              color: c.textMuted,
+                            ),
+                          ),
+                          TextSpan(text: ' · $timestamp'),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -243,6 +260,18 @@ class _ReviewTransactionSheetState extends State<ReviewTransactionSheet> {
               label: _permanent && raw != null ? 'Save & Apply' : 'Save',
               onPressed: _submit,
             ),
+            if (widget.onDelete != null) ...[
+              const SizedBox(height: 10),
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  widget.onDelete!();
+                },
+                style: TextButton.styleFrom(foregroundColor: c.expense),
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: const Text('Delete transaction'),
+              ),
+            ],
           ],
         ),
       ),

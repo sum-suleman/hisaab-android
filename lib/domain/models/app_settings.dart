@@ -25,37 +25,42 @@ class AppSettings {
 
   /// Verified Pakistani bank SMS shortcodes and sender IDs (allowlist-only).
   static const List<String> defaultAllowlistedSenders = <String>[
-    '8558', // Meezan Bank
-    '8287', // HBL
-    '8116', // UBL
-    '8069', // MCB
-    '9987', // Bank Alfalah
-    '9004', // Allied Bank
+    '8079', // Meezan Bank
+    '80040', // Raqami
+    '4250', // HBL
+    '8425', // HBL
+    '8257', // UBL
+    '6222', // MCB
+    '8222', // MCB
+    '8287', // Bank Alfalah
+    '9080', // Allied Bank
+    '8870', // Askari Bank
+    '9779', // Askari Bank
+    '8756', // Faysal Bank
+    '9181', // Faysal Bank
+    '8558', // JazzCash
     '3737', // Easypaisa
-    '8558', // JazzCash / Bank alerts
+    '8025', // Mashreq
+    'MeezanBank',
     'Meezan',
+    'Raqami',
+    'Mashreq',
+    'MashreqBank',
     'HBL',
     'UBL',
     'MCB',
     'Alfalah',
-    'SadaPay',
-    'NayaPay',
+    'AlliedBank',
+    'ABL',
+    'AskariBank',
+    'FaysalBank',
+    'BankIslami',
     'JazzCash',
     'Easypaisa',
   ];
 
-  /// Verified Pakistani banking & fintech Android package names.
-  static const List<String> defaultAllowlistedPackages = <String>[
-    'com.sadapay.app',
-    'com.nayapay.app',
-    'com.techlogix.mobilinkcustomer', // JazzCash
-    'pk.com.telenor.phoenix', // Easypaisa
-    'com.meezanbank.mb',
-    'com.hbl.android.hblmobilebanking',
-    'com.ubldigital.app',
-    'com.alfalah.mobile',
-    'com.mcb.mobile',
-  ];
+  /// Reserved for future notification listener support.
+  static const List<String> defaultAllowlistedPackages = <String>[];
 
   final int monthlyBudget;
   final int fixedBills;
@@ -92,6 +97,10 @@ class AppSettings {
     return fallback;
   }
 
+  static List<String> normalizeAllowlistedPackages(List<String> packages) {
+    return List<String>.unmodifiable(packages);
+  }
+
   AppSettings copyWith({
     int? monthlyBudget,
     int? fixedBills,
@@ -124,16 +133,18 @@ class AppSettings {
       allowlistedPackages: allowlistedPackages ?? this.allowlistedPackages,
       displayName: displayName ?? this.displayName,
       email: email ?? this.email,
-      photoUrl:
-          identical(photoUrl, _unset) ? this.photoUrl : photoUrl as String?,
+      photoUrl: identical(photoUrl, _unset)
+          ? this.photoUrl
+          : photoUrl as String?,
       authProvider: authProvider ?? this.authProvider,
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       storeRawText: storeRawText ?? this.storeRawText,
       passwordHash: identical(passwordHash, _unset)
           ? this.passwordHash
           : passwordHash as String?,
-      pendingOtp:
-          identical(pendingOtp, _unset) ? this.pendingOtp : pendingOtp as String?,
+      pendingOtp: identical(pendingOtp, _unset)
+          ? this.pendingOtp
+          : pendingOtp as String?,
       emailVerified: emailVerified ?? this.emailVerified,
       budgetAlertPrefsJson: budgetAlertPrefsJson ?? this.budgetAlertPrefsJson,
     );

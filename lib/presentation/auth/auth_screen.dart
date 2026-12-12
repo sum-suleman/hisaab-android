@@ -330,19 +330,25 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           ),
           const SizedBox(height: 16),
           SizedBox(
-            height: 52,
+            height: 54,
             child: OutlinedButton(
               onPressed: _loading ? null : _continueWithGoogle,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: c.card,
+                side: BorderSide(color: c.primary.withValues(alpha: 0.45)),
+                shape: const StadiumBorder(),
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: 24,
-                    height: 24,
+                    width: 26,
+                    height: 26,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
+                      border: Border.all(color: c.border),
                     ),
                     child: const Text(
                       'G',
@@ -354,9 +360,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    'Continue with Google',
-                    style: s.labelL.copyWith(color: c.text),
+                  Flexible(
+                    child: Text(
+                      'Continue with Google',
+                      overflow: TextOverflow.ellipsis,
+                      style: s.labelL.copyWith(color: c.text),
+                    ),
                   ),
                 ],
               ),
@@ -443,8 +452,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             child: const Text('Continue as Guest'),
           ),
           const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 isSignIn ? 'New to Hisaab?' : 'Already have an account?',
